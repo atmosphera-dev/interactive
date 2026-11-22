@@ -24,6 +24,8 @@ Item {
             contents.push(deliveryMenu.contentItem);
         if (editDialog.opened)
             contents.push(editDialog.contentItem);
+        if (deliveryCombo.popup.opened)
+            contents.push(deliveryCombo.popup.contentItem);
         return contents;
     }
 
@@ -142,6 +144,22 @@ Item {
                                     Accessible.name: "Notifications"
                                     checked: root.state.notifications
                                     onClicked: root.state.notifications = checked
+                                }
+                            }
+                            IAFieldRow {
+                                Layout.fillWidth: true
+                                label: "Delivery schedule"
+                                IAComboBox {
+                                    id: deliveryCombo
+                                    objectName: "deliveryCombo"
+                                    Layout.fillWidth: true
+                                    Accessible.name: "Delivery schedule"
+                                    textRole: "text"
+                                    valueRole: "value"
+                                    model: [{text:"Daily",value:"daily"},{text:"Weekly",value:"weekly"}]
+                                    currentValue: root.state.delivery
+                                    popup.popupType: root.windowPopups ? T.Popup.Window : T.Popup.Item
+                                    onActivated: root.state.delivery = currentValue
                                 }
                             }
                             Flow {

@@ -91,6 +91,12 @@ provider. A compatible plain Qt Quick window is sufficient, subject to each
 template's normal scene/window requirements. `IAApplicationWindow` is an optional
 convenience, never a prerequisite or caller-installed appearance root.
 
+`IAComboBox` keeps the template's model and selection owner, with a native text
+input content item for editable semantics and an elided label for ordinary
+selection. Its indicator is a trailing square lane; the optional swatch uses the
+editor's leading lane. The owned IAPopup/ListView/IAItemDelegate composition does
+not replace template keyboard, activation or popup-flipping behavior.
+
 A component knows its children, not its parents. Consumers pass data, content,
 and callbacks and use public methods or signals; neither side reaches into the
 other's internal items or state. Shared helpers receive explicit inputs. The

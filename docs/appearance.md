@@ -37,6 +37,32 @@ have identical outer dimensions. In touch density the outer height is at least
 region. Native sample/custom buttons have separate focus, accessible names and
 hit regions; square circle corners remain sample territory.
 
+## Combo Box
+
+`IAComboBox` retains Qt's model, textRole/valueRole, currentIndex/currentValue,
+keyboard, accessibility and editable-input semantics. String models need no role
+configuration; multi-role models specify their roles. `activated(index)` reports
+interaction, not external synchronization. Custom values belong in the caller's
+model; IA does not round them to a preset. The non-editable caption is plain text,
+single-line and elided. Native editable text retains selection and acceptance.
+
+The control uses the button appearance family and the ordinary local aliases,
+diagnostics and `resetAppearance()`. `inherited` defaults false and gives an
+enabled, backend-applied value secondary text, not disabled styling. Optional
+`leadingColor` defaults transparent; a visible swatch occupies a logical leading
+lane. The trailing chevron occupies a square equal to the actual control height,
+independent of swatch presence and mirrored in RTL. Font/density changes grow the
+same control; focus does not resize it.
+
+The owned `IAPopup` uses real `IAItemDelegate` rows and a scrollable ListView,
+matches control width and is bounded by the source window height. Qt owns
+navigation, selection, dismissal and upward flipping. `popupMargins` defaults to
+the live `spacingS` token; an application may provide its own edge inset without
+changing IA's tokens. `popup.popupType` supports Item and Window hosting. Live
+appearance changes preserve the current value, editor and open popup. Composite
+typography forwards explicitly; popup/delegate color overrides remain local to
+those controls rather than inheriting the button's surface.
+
 ## Application Input
 
 Import `InterActive.Foundation` for the engine-local `Appearance` singleton.

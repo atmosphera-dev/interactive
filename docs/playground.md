@@ -74,6 +74,7 @@ skipped, blacklisted, or expected-failure cases do not satisfy a required check.
 | 19 | `interactive.dialog-header` | Plain and color dialogs in Item/Window hosting: square corner target, title/icon centerline and body-edge alignment, elision, focus/hover corner pixels and Close click; LTR/RTL, touch and enlarged text, plus absent/replaced headers. |
 | 20 | `interactive.popup-direction` | All four popup roots in Item/Window hosting: first native-frame mirroring, live overlay inheritance, custom/deferred/replaced content, modal/type changes, reopen/destruction, opposite-direction host migration and nested menus, without writes to application hosts. |
 | 21 | `interactive.dialogbuttonbox` | Native model/index ownership, horizontal alignment and mirroring with narrow/custom widths, geometry publication after model mutation, native vertical invalidation, Tab/Space role signals, live RejectRole and Item/Window dialog footers. |
+| 22 | `interactive.combo-box` | String/role models, exact custom values, user-only activation, native popup opening and real Item/Window hosting, keyboard/pointer selection, editable input, inherited/swatches, live appearance, RTL/density/font geometry and bottom-edge flipping. |
 
 Amber and Danger in Appearance use label-plus-`IAColorWell` rows bound to the
 resolved warning/error colors. Both reuse the existing twelve Accent preset
@@ -384,6 +385,11 @@ by `interactive.playground`, using the actual owned IA controls and generic
 currentColor contract rather than private Qt fallback probes.
 
 ### Gallery Consumers
+
+The Profile preferences specimen includes a real `IAComboBox` for Delivery
+schedule, synchronized with the same daily/weekly draft as the radio examples.
+External draft changes do not activate it; interactive selection updates the
+draft and Apply commits through the existing fixture owner.
 
 The desktop application ID is `interactive-playground`. All fixture data is
 local and deterministic. Apply updates a separate committed summary; the profile

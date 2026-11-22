@@ -175,6 +175,27 @@ Item {
             tryCompare(findChild(editor, "accentColorDialog") as IAColorDialog, "visible", true);
         }
 
+        function test_deliveryComboDraftAndCommit(): void {
+            const combo = findChild(page, "deliveryCombo") as IAComboBox;
+            verify(combo !== null);
+            choiceActivatedSpy.target = combo;
+            choiceActivatedSpy.clear();
+            PlaygroundState.delivery = "weekly";
+            compare(combo.currentValue, "weekly");
+            compare(choiceActivatedSpy.count, 0);
+            verify(TestProbe.activateForInput(combo));
+            combo.forceActiveFocus(Qt.TabFocusReason);
+            verify(TestProbe.keyClick(combo, Qt.Key_Up));
+            compare(combo.currentValue, "daily");
+            compare(PlaygroundState.delivery, "daily");
+            compare(choiceActivatedSpy.count, 1);
+            verify(TestProbe.keyClick(combo, Qt.Key_Down));
+            compare(PlaygroundState.delivery, "weekly");
+            PlaygroundState.applyDraft();
+            verify(PlaygroundState.committedSummary.toLowerCase().indexOf("weekly") >= 0);
+            compare(PlaygroundState.dirty, false);
+        }
+
         function test_toolbarGeometry_data(): var {
             const rows = [];
             for (const width of [320, 360, 1200])

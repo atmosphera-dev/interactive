@@ -12,6 +12,8 @@ qt_add_qml_module(interactive_quick_tests
         qml/MixedFixture.qml
         qml/PopupFixture.qml
         qml/tst_controls.qml
+        qml/tst_combo_box.qml
+        qml/tst_combo_box_capture.qml
         qml/tst_geometry.qml
         qml/tst_segmented.qml
         qml/tst_segment_marker.qml
@@ -37,6 +39,12 @@ qt_add_qml_module(interactive_quick_tests
 add_test(NAME interactive.qt-version COMMAND interactive_quick_tests --qt-version)
 add_test(NAME interactive.controls COMMAND interactive_quick_tests
     -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_controls.qml")
+add_test(NAME interactive.combo-box COMMAND interactive_quick_tests
+    -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_combo_box.qml" -maxwarnings 0)
+set_tests_properties(interactive.combo-box PROPERTIES LABELS interactive-overview TIMEOUT 180 RUN_SERIAL TRUE)
+add_test(NAME interactive.combo-box-capture COMMAND interactive_quick_tests
+    -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_combo_box_capture.qml" -maxwarnings 0)
+set_tests_properties(interactive.combo-box-capture PROPERTIES LABELS interactive-combo-box-capture TIMEOUT 180 RUN_SERIAL TRUE)
 add_test(NAME interactive.geometry COMMAND interactive_quick_tests
     -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_geometry.qml")
 add_test(NAME interactive.segmented COMMAND interactive_quick_tests
