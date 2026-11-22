@@ -286,17 +286,28 @@ requirements, and the distinction between automated results and visual review.
 
 ## Known Limits
 
-This 0.1.0 source preview has no stable API, complete control/gallery coverage,
+This 0.1.1 source preview has no stable API, complete control/gallery coverage,
 install/export/package configuration, or AT-SPI/Orca proof. See
 [control coverage](docs/control-coverage.md) for the outstanding work and
 [CHANGELOG](CHANGELOG.md) for the history-derived release notes.
 
-Native verification retains two accepted Item-dialog footer-bottom pixel
-failures and older high-DPR icon fixture/oracle failures. A Playground SIGSEGV
-and dialog/window input-readiness failures remain unresolved and unwaived.
-Later passing scoped runs do not identify their cause or establish a correction.
-Headless CI success is not native GUI acceptance or an all-tests-green claim;
-these findings and verification obligations remain open.
+The Qt 6.12.0 native overview retains these pre-existing v0.1.0 baseline findings:
+
+| # | Case | Observation |
+|---|---|---|
+| 1 | SegmentMarker/currentMarker(tabs-light-normal-false) | Pixel 326,16: actual #dcdfe0 versus #dddfe0. |
+| 2 | SegmentMarker/currentMarker(segments-light-normal-false) | Same pixel and colors. |
+| 3 | PopupConsumers/dialogApplyCancelAndModalBlock(item) | Saved: Maya Chen versus Saved: Avery Stone; intermittent original Item Apply outcome. |
+
+The former two Item-dialog footer-bottom failures were fractional-boundary test
+oracle defects: identical pixels remain with footer paint absent. Exact uncovered
+background comparison and pixel-aligned role assertions now cover that contract.
+No product rounding or tolerance relaxation was introduced. Older high-DPR icon
+fixture/oracle findings, a Playground SIGSEGV and dialog/window input-readiness
+findings (including ColorPicker/dismissalOrdering(header)) remain unresolved;
+later passing runs do not identify their cause or establish a correction.
+Headless CI and passing scoped native checks do not establish full current-Qt
+verification, native pointer injection, AT-SPI/Orca or an all-tests-green result.
 
 ## License
 
