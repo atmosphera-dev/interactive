@@ -24,6 +24,7 @@ qt_add_qml_module(interactive_quick_tests
         qml/tst_color_well_capture.qml
         qml/tst_popups.qml
         qml/tst_dialog_header.qml
+        qml/tst_status_banner.qml
         qml/tst_popup_direction.qml
         qml/tst_dialogbuttonbox.qml
         qml/tst_icons.qml
@@ -74,6 +75,9 @@ set_tests_properties(interactive.popups PROPERTIES RUN_SERIAL TRUE)
 add_test(NAME interactive.dialog-header COMMAND interactive_quick_tests
     -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_dialog_header.qml" -maxwarnings 0)
 set_tests_properties(interactive.dialog-header PROPERTIES RUN_SERIAL TRUE TIMEOUT 180 LABELS interactive-overview)
+add_test(NAME interactive.status-banner COMMAND interactive_quick_tests
+    -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_status_banner.qml" -maxwarnings 0)
+set_tests_properties(interactive.status-banner PROPERTIES RUN_SERIAL TRUE TIMEOUT 180 LABELS interactive-overview)
 add_test(NAME interactive.popup-direction COMMAND interactive_quick_tests
     -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_popup_direction.qml" -maxwarnings 0)
 set_tests_properties(interactive.popup-direction PROPERTIES LABELS interactive-overview TIMEOUT 180 RUN_SERIAL TRUE)

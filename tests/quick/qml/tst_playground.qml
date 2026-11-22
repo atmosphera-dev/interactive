@@ -1187,7 +1187,7 @@ Item {
         function renderedSummary(): string {
             const banner = findChild(page, "committedSummary") as IAStatusBanner;
             verify(banner !== null);
-            const label = banner.contentItem.children[1] as IALabel;
+            const label = findChild(banner, "iaBannerMessage") as IALabel;
             verify(label !== null);
             compare(label.text, banner.message);
             return label.text;

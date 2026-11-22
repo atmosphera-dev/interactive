@@ -492,7 +492,9 @@ Item {
             const gap = view.mapToItem(dialog.contentItem, 0, 0).y - top.y - top.height;
             fuzzyCompare(gap, IA.Appearance.metrics.spacingS, 0.5);
             fuzzyCompare(bottom.y - view.mapToItem(dialog.contentItem, 0, view.height).y, gap, 0.5);
-            fuzzyCompare(top.width, dialog.width, 0.5);
+            const frame = dialog.background as Rectangle;
+            verify(frame !== null);
+            fuzzyCompare(top.width + 2 * frame.border.width, dialog.width, 0.5);
             fuzzyCompare(topFade.mapToItem(view, 0, 0).x, 0, 0.5);
             fuzzyCompare(topFade.width, view.width, 0.5);
             fuzzyCompare(bottomFade.mapToItem(view, 0, 0).x, 0, 0.5);
@@ -529,24 +531,26 @@ Item {
             const beforeKey = view.contentY;
             verify(TestProbe.keyClick(scroll, Qt.Key_Down));
             tryVerify(function() { return view.contentY > beforeKey; });
-            compare(top.visible, true);
+            compare(top.visible, false, "Owned heading supplies the only top separator");
             compare(bottom.visible, true);
             compare(topFade.visible, true);
             fuzzyCompare(view.mapToItem(dialog.contentItem, 0, 0).y - top.y - top.height, gap, 0.5);
             verify(TestProbe.render(view));
             const root = TestProbe.hostWindow(view).contentItem;
             const pixels = grabImage(root);
-            const point = top.mapToItem(root, top.width / 2, 0.5);
+            const titleSeparator = findChild(dialog, "iaDialogTitleSeparator") as Rectangle;
+            verify(titleSeparator !== null && titleSeparator.visible);
+            const point = titleSeparator.mapToItem(root, titleSeparator.width / 2, 0.5);
             fuzzyCompare(pixels.pixel(Math.floor(point.x * pixels.width / root.width),
                 Math.floor(point.y * pixels.height / root.height)), IA.Appearance.colors.separator, 2,
-                "The hidden edge paints the real separator-role pixel");
+                "The owned title boundary paints the real separator-role pixel");
             const fadePoint = view.mapToItem(root, view.width / 2, 0.5);
             fuzzyCompare(pixels.pixel(Math.floor(fadePoint.x * pixels.width / root.width),
                 Math.floor(fadePoint.y * pixels.height / root.height)), dialog.backgroundColor, 10,
                 "The inward fade paints the resolved surface over real contrasting body pixels");
             view.contentY = view.originY + view.contentHeight - view.height;
             verify(TestProbe.render(view));
-            compare(top.visible, true);
+            compare(top.visible, false, "No duplicate top separator at the end");
             compare(bottom.visible, false);
             compare(bottomFade.visible, false);
             const lastPoint = last.mapToItem(view, 0, 0);
@@ -558,7 +562,7 @@ Item {
             IA.Appearance.input = {scheme: data.scheme, contrast: data.contrast, reducedMotion: true,
                 density: data.touch ? "touch" : "compact", fontScale: data.touch ? 1.5 : 1};
             verify(TestProbe.render(view));
-            compare(top.visible, true);
+            compare(top.visible, false, "Reduced motion retains just the permanent title separator");
             compare(topFade.visible, false);
             compare(last.text, "Final field");
             compare(last.selectedText, selected);
@@ -772,19 +776,16 @@ Item {
             verify(background !== null && footer !== null);
             verify(footer.visible && footer.height > 0);
             const root = TestProbe.hostWindow(dialog.contentItem).contentItem;
+            const originalX = dialog.x, originalY = dialog.y;
 
             for (const customized of [false, true]) {
+                dialog.x = originalX; dialog.y = originalY;
                 if (customized) {
                     dialog.backgroundColor = "#d6e2ef";
                     dialog.borderColor = "#27445e";
                     IA.Appearance.input = {scheme: data.scheme === "light" ? "dark" : "light"};
                 }
                 verify(TestProbe.render(background));
-                // Grab the host root: Qt 6.8 grabImage uses local rather than scene x/y.
-                const pixels = grabImage(root);
-                verify(pixels.width > 0 && pixels.height > 0);
-                const scaleX = pixels.width / root.width;
-                const scaleY = pixels.height / root.height;
                 const footerCenter = footer.mapToItem(background, footer.width / 2, footer.height / 2);
                 const halfBorder = background.border.width / 2;
                 verify(halfBorder > 0);
@@ -795,10 +796,37 @@ Item {
                     {x: dialog.leftPadding + background.radius, y: footerCenter.y,
                      color: dialog.backgroundColor, edge: "surface beneath the footer"}
                 ];
-                for (const sample of samples) {
-                    const point = background.mapToItem(root, sample.x, sample.y);
-                    fuzzyCompare(pixels.pixel(Math.floor(point.x * scaleX), Math.floor(point.y * scaleY)),
-                                 sample.color, 2, sample.edge + (customized ? " with local appearance" : ""));
+                for (const aligned of [false, true]) {
+                    if (aligned) {
+                        // Full coverage is only expected when native Rectangle
+                        // edges coincide with physical pixels. Item centering
+                        // legitimately gives an odd-height dialog a half-pixel y.
+                        const origin = background.mapToItem(root, 0, 0);
+                        const dpr = TestProbe.effectiveDpr(background);
+                        dialog.x += Math.round(origin.x * dpr) / dpr - origin.x;
+                        dialog.y += Math.round(origin.y * dpr) / dpr - origin.y;
+                    }
+                    verify(TestProbe.render(background));
+                    // Capture the same real native background without footer
+                    // paint, retaining allocation and all fractional geometry.
+                    footer.opacity = 0;
+                    verify(TestProbe.render(background));
+                    const uncovered = grabImage(root);
+                    footer.opacity = 1;
+                    verify(TestProbe.render(background));
+                    const pixels = grabImage(root);
+                    verify(pixels.width > 0 && pixels.height > 0);
+                    const scaleX = pixels.width / root.width;
+                    const scaleY = pixels.height / root.height;
+                    for (const sample of samples) {
+                        const point = background.mapToItem(root, sample.x, sample.y);
+                        const x = Math.floor(point.x * scaleX), y = Math.floor(point.y * scaleY);
+                        compare(pixels.pixel(x, y), uncovered.pixel(x, y),
+                            sample.edge + " is unchanged by footer paint, including fractional coverage");
+                        if (aligned)
+                            fuzzyCompare(pixels.pixel(x, y), sample.color, 2,
+                                sample.edge + (customized ? " with local appearance" : ""));
+                    }
                 }
             }
         }

@@ -213,6 +213,65 @@ Item {
             compareNative(); compareNative();
             for (const owner of [box,native]) { owner.removeItem(owner.itemAt(1)); owner.removeItem(owner.itemAt(0)); }
         }
+        function test_renamedStandardButton_data(): var {
+            const rows=[];
+            for (const mode of [T.Popup.Item,T.Popup.Window])
+                for (const rtl of [false,true])
+                    for (const fixed of [false,true])
+                        rows.push({tag:mode+"-"+rtl+"-"+fixed,mode:mode,rtl:rtl,fixed:fixed});
+            return rows;
+        }
+        function test_renamedStandardButton(data): void {
+            scene.LayoutMirroring.enabled=data.rtl;
+            const dialog=createTemporaryObject(dialogComponent,scene,{parent:scene,popupType:data.mode,
+                standardButtons:T.Dialog.Ok|T.Dialog.Cancel});
+            verify(dialog !== null);
+            // The component has completed and the native standard model exists
+            // before the application assigns its actual action caption.
+            const box=dialog.footer;
+            let ok=box.standardButton(T.DialogButtonBox.Ok);
+            verify(ok !== null);
+            ok.text="Add source";
+            if (data.fixed) dialog.width=340;
+            dialog.open(); tryCompare(dialog,"opened",true);
+            try {
+                if (data.mode === T.Popup.Window)
+                    verify(TestProbe.hostWindow(box) !== TestProbe.hostWindow(scene),"real Window hosting");
+                for (const scale of [1,1.5,1]) {
+                    IA.Appearance.input={fontScale:scale,reducedMotion:true};
+                    for (const caption of ["Add source","Add selected source","Add","Add source"]) {
+                        ok.text=caption;
+                        assertGeometry(box);
+                        near(ok.width,ok.implicitWidth,"renamed native button tracks its natural caption width");
+                        if (!data.fixed) {
+                            verify(dialog.width >= box.implicitWidth-0.5,"natural dialog grows with actual footer extent");
+                            verify(extent(box) <= box.availableWidth+0.5,"natural footer contains its buttons");
+                        } else near(dialog.width,340,"explicit dialog width stays caller-owned");
+                        const before=ok.width;
+                        box.fontPixelSize=box.fontPixelSize+2;
+                        assertGeometry(box);
+                        verify(ok.width >= before,"live local font reaches the actual standard button");
+                        box.resetAppearance();
+                    }
+                }
+                box.standardButtons=T.DialogButtonBox.Ok|T.DialogButtonBox.Cancel|T.DialogButtonBox.Apply;
+                assertGeometry(box);
+                // Qt rebuilds standard delegates when this bitmask changes.
+                // Reapply the consumer caption to the new public standard button.
+                ok=box.standardButton(T.DialogButtonBox.Ok);
+                verify(ok !== null); ok.text="Add source"; assertGeometry(box);
+                const custom=createTemporaryObject(customComponent,box,{text:"Custom action",width:120});
+                verify(custom !== null); box.addItem(custom); assertGeometry(box);
+                box.removeItem(custom); assertGeometry(box);
+                compare(box.standardButton(T.DialogButtonBox.Ok),ok,"custom mutation keeps the native standard item");
+                compare(ok.text,"Add source","custom mutation retains the renamed caption");
+                box.standardButtons=T.DialogButtonBox.Ok|T.DialogButtonBox.Cancel;
+                ok=box.standardButton(T.DialogButtonBox.Ok);
+                verify(ok !== null); ok.text="Add source";
+                assertGeometry(box);
+                near(ok.width,ok.implicitWidth,"final rename remains naturally sized");
+            } finally { dialog.close(); }
+        }
         function test_dialogModes_data(): var {
             const rows=[];
             for (const mode of [T.Popup.Item,T.Popup.Window])

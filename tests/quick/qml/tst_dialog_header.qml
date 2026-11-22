@@ -15,6 +15,13 @@ Item {
     Component { id: plain; IADialog { standardButtons: T.Dialog.Close; Rectangle { implicitWidth: 120; implicitHeight: 30; color: "#804020" } } }
     Component { id: customHeading; Item { implicitWidth: 120; implicitHeight: 17 } }
     Component { id: picker; IAColorDialog { parentWindow: scene.Window.window; colorValue: "#a649335f" } }
+    Component {
+        id: scrolling
+        IADialog {
+            width:320; height:220; title:"Download settings"; standardButtons:T.Dialog.Close
+            Rectangle { implicitWidth:220; implicitHeight:600; color:"#804020" }
+        }
+    }
     TestCase {
         name: "DialogHeader"
         when: windowShown
@@ -96,6 +103,70 @@ Item {
                 verify(TestProbe.captureWindow(close,"header-"+data.tag+".png"));
             verify(TestProbe.click(close,close.width/2,close.height/2));
             tryCompare(dialog,"visible",false);
+        }
+        function test_permanentSeparator_data(): var {
+            const rows=[];
+            for (const mode of [T.Popup.Item,T.Popup.Window])
+                for (const scheme of ["light","dark"])
+                    for (const contrast of ["normal","high"])
+                        for (const rtl of [false,true])
+                            rows.push({tag:mode+"-"+scheme+"-"+contrast+"-"+rtl,
+                                mode:mode,scheme:scheme,contrast:contrast,rtl:rtl});
+            return rows;
+        }
+        function assertDividerOutline(dialog,line): void {
+            if (!line.visible) return;
+            const background=dialog.background as Rectangle;
+            verify(background !== null);
+            const host=TestProbe.hostWindow(line).contentItem;
+            for (const x of [background.border.width/2,background.width-background.border.width/2]) {
+                const p=background.mapToItem(host,x,line.mapToItem(background,0,line.height/2).y);
+                fuzzyCompare(TestProbe.renderedPixel(host,p.x,p.y),background.border.color,2,
+                    "divider does not overwrite the native side outline");
+            }
+        }
+        function test_permanentSeparator(data): void {
+            IA.Appearance.input={scheme:data.scheme,contrast:data.contrast};
+            scene.Window.window.contentItem.LayoutMirroring.enabled=data.rtl;
+            scene.Window.window.contentItem.LayoutMirroring.childrenInherit=true;
+            const dialog=createTemporaryObject(scrolling,scene,{parent:scene,popupType:data.mode});
+            verify(dialog !== null); dialog.open(); tryCompare(dialog,"opened",true);
+            const separator=findChild(dialog,"iaDialogTitleSeparator"),top=findChild(dialog,"iaDialogTopEdge"),
+                fade=findChild(dialog,"iaDialogTopFade"),view=findChild(dialog,"iaDialogViewport");
+            verify(separator && top && fade && view);
+            const background=dialog.background as Rectangle;
+            verify(background !== null);
+            try {
+                tryVerify(() => TestProbe.exposed(view));
+                for (const fraction of [0,0.5,1]) {
+                    view.contentY=view.originY+fraction*(view.contentHeight-view.height);
+                    verify(TestProbe.render(view));
+                    compare(separator.visible,true,"owned title boundary is permanent");
+                    compare(top.visible,false,"no second top divider while scrolling");
+                    compare(fade.visible,fraction > 0,"scroll fade retains independent hidden-content meaning");
+                    fuzzyCompare(separator.y+separator.height,dialog.header.height,0.5,"separator belongs to heading boundary");
+                    fuzzyCompare(separator.width+2*background.border.width,dialog.header.width,0.5);
+                    const host=TestProbe.hostWindow(view).contentItem;
+                    const point=separator.mapToItem(host,separator.width/2,separator.height/2);
+                    fuzzyCompare(TestProbe.renderedPixel(host,point.x,point.y),IA.Appearance.colors.separator,2,
+                        "actual permanent separator-role pixel");
+                    for (const line of [separator,top,findChild(dialog,"iaDialogBottomEdge")]) {
+                        assertDividerOutline(dialog,line);
+                    }
+                }
+                const custom=createTemporaryObject(customHeading,scene);
+                verify(custom !== null); dialog.header=custom;
+                verify(TestProbe.render(view));
+                compare(top.visible,true,"custom heading keeps hidden-edge line");
+                assertDividerOutline(dialog,top);
+                dialog.header=null;
+                verify(TestProbe.render(view));
+                compare(top.visible,true,"absent heading keeps hidden-edge line");
+                assertDividerOutline(dialog,top);
+                view.contentY=view.originY;
+                verify(TestProbe.render(view));
+                compare(top.visible,false); compare(fade.visible,false);
+            } finally { dialog.close(); }
         }
         function test_optionalHeader(): void {
             const dialog=createTemporaryObject(plain,scene,{parent:scene,width:300,title:"",standardButtons:T.Dialog.NoButton});

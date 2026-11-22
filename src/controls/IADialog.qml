@@ -37,6 +37,8 @@ T.Dialog {
             : implicitHeight;
     }
     readonly property bool _hasRejectAction: (footer as IADialogButtonBox)?.hasRejectAction ?? false
+    // All dividers belong to the frame's interior, never over its side outline.
+    readonly property real _separatorInset: (background as Rectangle)?.border.width ?? 0
     implicitWidth: Math.max(implicitContentWidth + leftPadding + rightPadding,
                             implicitHeaderWidth, implicitFooterWidth, IA.Appearance.metrics.dialogMinWidth)
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
@@ -108,6 +110,15 @@ T.Dialog {
                 onClicked: control.reject()
             }
         }
+        IA.Separator {
+            objectName: "iaDialogTitleSeparator"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: control._separatorInset
+            anchors.rightMargin: control._separatorInset
+            anchors.bottom: parent.bottom
+            height: 1
+        }
     }
     contentItem: Item {
         implicitWidth: body.implicitWidth + scroll._lane
@@ -162,7 +173,7 @@ T.Dialog {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 height: 16
-                visible: topEdge.visible && !IA.Appearance.reducedMotion
+                visible: viewport.contentY > viewport.originY && !IA.Appearance.reducedMotion
                 gradient: Gradient {
                     GradientStop { position: 0; color: control.backgroundColor }
                     GradientStop { position: 1; color: "transparent" }
@@ -184,17 +195,20 @@ T.Dialog {
         IA.Separator {
             id: topEdge
             objectName: "iaDialogTopEdge"
-            x: -control.leftPadding
-            width: control.width
+            x: -control.leftPadding + control._separatorInset
+            width: control.width - 2 * control._separatorInset
             height: 1
+            // The default heading already owns the permanent boundary. Custom
+            // or absent headings keep the existing hidden-content fold line.
             visible: viewport.contentY > viewport.originY
+                && (control.header !== heading || !heading.visible)
         }
         IA.Separator {
             id: bottomEdge
             objectName: "iaDialogBottomEdge"
-            x: -control.leftPadding
+            x: -control.leftPadding + control._separatorInset
             y: parent.height - height
-            width: control.width
+            width: control.width - 2 * control._separatorInset
             height: 1
             visible: viewport.contentY + viewport.height < viewport.originY + viewport.contentHeight
         }

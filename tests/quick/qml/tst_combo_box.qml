@@ -82,6 +82,7 @@ Item {
                 verify(TestProbe.keyClick(combo, Qt.Key_Space));
             }
             tryCompare(combo.popup, "opened", true);
+            tryVerify(() => TestProbe.exposed(combo.popup.contentItem));
             verify(TestProbe.render(combo.popup.contentItem));
             const owner = TestProbe.hostWindow(combo);
             const host = TestProbe.hostWindow(combo.popup.contentItem);

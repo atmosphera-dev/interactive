@@ -75,6 +75,15 @@ skipped, blacklisted, or expected-failure cases do not satisfy a required check.
 | 20 | `interactive.popup-direction` | All four popup roots in Item/Window hosting: first native-frame mirroring, live overlay inheritance, custom/deferred/replaced content, modal/type changes, reopen/destruction, opposite-direction host migration and nested menus, without writes to application hosts. |
 | 21 | `interactive.dialogbuttonbox` | Native model/index ownership, horizontal alignment and mirroring with narrow/custom widths, geometry publication after model mutation, native vertical invalidation, Tab/Space role signals, live RejectRole and Item/Window dialog footers. |
 | 22 | `interactive.combo-box` | String/role models, exact custom values, user-only activation, native popup opening and real Item/Window hosting, keyboard/pointer selection, editable input, inherited/swatches, live appearance, RTL/density/font geometry and bottom-edge flipping. |
+| 23 | `interactive.status-banner` | Optional icon/action lanes, no empty action footprint, title/action elision, message wrapping, native keyboard/pointer action outcomes, validation roles, RTL and enlarged touch text. |
+
+The dialog-header suite also checks permanent title separators and the absence
+of duplicate fold lines at the start, middle and end, with custom/absent header
+fallbacks. The native button-box suite renames a completed Ok button to Add
+source, repeatedly changes captions/fonts/scale, and covers dynamic standard and
+custom models on natural/fixed-width, Item/Window and RTL dialogs. Footer outline
+pixels are compared with identical geometry and no footer paint, including
+fractional Item-host placement; pixel-aligned rows retain exact role checks.
 
 Amber and Danger in Appearance use label-plus-`IAColorWell` rows bound to the
 resolved warning/error colors. Both reuse the existing twelve Accent preset

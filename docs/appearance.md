@@ -63,6 +63,16 @@ appearance changes preserve the current value, editor and open popup. Composite
 typography forwards explicitly; popup/delegate color overrides remain local to
 those controls rather than inheriting the button's surface.
 
+## Status Banner
+
+`IAStatusBanner` retains `title`, `message` and `validation`. Optional `iconName`
+and `iconSource` use the ordinary IA icon lookup/source convention. Optional
+`actionText` exposes one native IAButton and `actionRequested()` reports user
+activation only, as in IAEmptyState; the caller owns the operation. Empty icon
+and action inputs reserve no layout space. The icon, text column and action
+share one centerline; titles/actions elide on one line while messages may wrap.
+Message-only callers and existing validation surface/text roles are retained.
+
 ## Application Input
 
 Import `InterActive.Foundation` for the engine-local `Appearance` singleton.
@@ -1073,7 +1083,12 @@ reserves the actual vertical scrollbar width plus `spacingXS`, even when the
 bar is hidden. This dialog-local composition does not change general scrolling
 controls or add a global scrollbar setting. Hidden edges alone show a 1px
 separator and a 16px inward surface fade; `spacingS` gaps remain when hidden.
-Reduced motion removes fades, not lines or spacing.
+Reduced motion removes fades, not lines or spacing. The default heading owns a
+permanent quiet title/body separator. Its presence suppresses the conditional
+top fold line, not the hidden-content fade. Custom or absent headings retain
+the conditional fold line; replacing the header still replaces its artwork.
+All three dividers span the actual background frame interior, so they never
+paint over its side outline, including a thicker high-contrast border.
 
 The structural title row elides its title and provides a square, accessible
 Close icon when its `IADialogButtonBox.hasRejectAction` query is true. That live
