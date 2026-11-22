@@ -719,8 +719,11 @@ arrow is centered with equal facing-edge clearance, including RTL and touch dens
 Only the selected kind's check/mixed icon, radio dot or switch thumb is created.
 The three choice templates share Foundation's `ChoiceRow` text/indicator lane,
 including intrinsic sizing, centerline, spacing, elision and explicit RTL placement.
-The choice family's horizontal inset resolves from `verticalPadding`; the templates
-consume that finished geometry rather than independently choosing an inset token.
+The choice family's horizontal inset resolves from `verticalPadding`. Checkboxes
+and radios remove the logical leading inset so their indicator edge aligns with
+a preceding field/group label, mirrored in RTL; their trailing padding, vertical
+hit target and indicator/text gap are unchanged. Standalone switches retain both
+horizontal insets. Explicit native leftPadding/rightPadding remain caller-owned.
 Each choice has an unchanged outer outline and an inset center positioned by
 the resting `metrics.borderWidth` plus `metrics.choiceGap`. Focus thickens the
 border inward into that gap without moving or shrinking the center, track or
