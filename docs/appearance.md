@@ -46,7 +46,7 @@ interaction, not external synchronization. Custom values belong in the caller's
 model; IA does not round them to a preset. The non-editable caption is plain text,
 single-line and elided. Native editable text retains selection and acceptance.
 
-The control uses the button appearance family and the ordinary local aliases,
+The control uses the field appearance family, so it aligns with text fields, and the ordinary local aliases,
 diagnostics and `resetAppearance()`. `inherited` defaults false and gives an
 enabled, backend-applied value secondary text, not disabled styling. Optional
 `leadingColor` defaults transparent; a visible swatch occupies a logical leading
@@ -61,7 +61,8 @@ the live `spacingS` token; an application may provide its own edge inset without
 changing IA's tokens. `popup.popupType` supports Item and Window hosting. Live
 appearance changes preserve the current value, editor and open popup. Composite
 typography forwards explicitly; popup/delegate color overrides remain local to
-those controls rather than inheriting the button's surface.
+those controls rather than inheriting the field's surface. The navigation row uses
+the exact accent of a menu highlight; a trailing check marks the committed value.
 
 ## Status Banner
 
@@ -72,6 +73,7 @@ activation only, as in IAEmptyState; the caller owns the operation. Empty icon
 and action inputs reserve no layout space. The icon, text column and action
 share one centerline; titles/actions elide on one line while messages may wrap.
 Message-only callers and existing validation surface/text roles are retained.
+`Presentation.Valid` adds the quiet success surface and text, also as a field outline.
 
 ## Application Input
 
@@ -455,25 +457,25 @@ unscaled by `fontScale`; controls grow from actual font metrics instead.
 |---|---|---|---|
 | 1 | `spacingXS`, `spacingS`, `spacingM` | 4, 8, 12 | `[0, 128]` |
 | 2 | `spacingL`, `spacingXL` | 16, 24 | `[0, 256]` |
-| 3 | `controlHeight`, `toolHeight`, `rowHeight`, `targetSize` | 30, 28, 30, 28 | `[0, 512]` |
-| 4 | `controlRadius`, `popupRadius` | 4, 8 | `[0, 128]` |
-| 5 | `iconSize`, `indicatorSize` | 16, 16 | `[1, 256]` |
-| 6 | `switchWidth`, `switchHeight`, `thumbSize` | 30, 18, 14 | `[1, 256]` |
-| 7 | `trackHeight` | 4 | `[1, 128]` |
-| 8 | `sliderThumbSize` | 16 | `[1, 256]` |
+| 3 | `controlHeight`, `toolHeight`, `rowHeight`, `targetSize` | 32, 32, 32, 32 | `[0, 512]` |
+| 4 | `controlRadius`, `popupRadius` | 7, 12 | `[0, 128]` |
+| 5 | `iconSize`, `indicatorSize` | 16, 18 | `[1, 256]` |
+| 6 | `switchWidth`, `switchHeight`, `thumbSize` | 35, 20, 14 | `[1, 256]` |
+| 7 | `trackHeight` | 5 | `[1, 128]` |
+| 8 | `sliderThumbSize` | 20 | `[1, 256]` |
 | 9 | `borderWidth`, `focusWidth` | 1, 2 | `[0, 16]` |
-| 10 | `popupPadding` | 8 | `[0, 128]` |
+| 10 | `popupPadding` | 6 | `[0, 128]` |
 | 11 | `menuMinWidth` | 180 | `[0, 2048]` |
 | 12 | `fieldWidth`, `sliderLength`, `progressWidth` | 180, 180, 180 | `[0, 2048]` |
 | 13 | `horizontalPadding`, `verticalPadding`, `spacing` | 12, 6, 8 | `[0, 128]` |
 | 14 | `scrollBarWidth`, `scrollBarMinimumLength` | 8, 24 | `[1, 128]`, `[1, 512]` |
-| 15 | `progressHeight`, `busySize` | 4, 20 | `[1, 128]`, `[1, 256]` |
-| 16 | `shadowRadius`, `shadowOffset` | 12, 2 | `[0, 128]` |
+| 15 | `progressHeight`, `busySize` | 5, 20 | `[1, 128]`, `[1, 256]` |
+| 16 | `shadowRadius`, `shadowOffset` | 20, 6 | `[0, 128]` |
 | 17 | `hairlineWidth` | 1 | `[0, 8]` physical pixels |
-| 18 | `pressInsetDepth` | 8 | `[0, 64]` |
+| 18 | `pressInsetDepth` | 3 | `[0, 64]` |
 | 19 | `pressContentShift` | 1 | `[0, 8]` |
-| 20 | `choiceGap` | 2 | `[0, 128]` |
-| 21 | `choiceCenterRadius` | 2 | `[0, 128]` |
+| 20 | `choiceGap` | 3 | `[0, 128]` |
+| 21 | `choiceCenterRadius` | 5 | `[0, 128]` |
 | 22 | `dialogMinWidth` | 180 | `[0, 2048]` |
 
 `hairlineWidth` is the one exception to logical-pixel dimensions: a decorative
@@ -491,16 +493,21 @@ cannot ensure non-overlapping hit targets.
 | # | Role | Type / Default | Input Bounds |
 |---|---|---|---|
 | 1 | `family` | QString; initial application UI font family | Nonempty, at most 256 characters |
-| 2 | `controlSize`, `supportingSize`, `headingSize` | qreal; 13, 12, 16 logical px | `[6, 128]` before `fontScale` |
-| 3 | `controlWeight`, `emphasisWeight` | int; 400, 600 | `[1, 1000]` |
+| 2 | `controlSize`, `labelSize`, `supportingSize`, `headingSize`, `titleSize` | qreal; 14, 13, 12, 16, 17 logical px | `[6, 128]` before `fontScale` |
+| 3 | `controlWeight`, `actionWeight`, `emphasisWeight` | int; 400, 550, 600 | `[1, 1000]` |
 
 The application font family is captured when an Appearance or source-null
 ControlAppearance is constructed; later process-global font changes are not an
 appearance input. If no GUI application font is available, the family seed is
-`Sans Serif`. No proprietary font is bundled. `fontScale` multiplies all three
+`Sans Serif`. No proprietary font is bundled. `fontScale` multiplies all five
 sizes, including supplied sizes. Local `fontPixelSize` is already effective and
 is not scaled a second time. `resolvedFont` rounds pixel size to the nearest
 integer for Qt's QFont API and sets the effective family and weight.
+
+Buttons, including those a dialog composes, use `actionWeight`. The current tab,
+segment and row use `emphasisWeight`. Their labels always measure the heavier form
+(`SelectableLabel`), so selecting one resizes and moves nothing. An explicit local
+`fontWeight` replaces both, including on a dialog or button box for its actions.
 
 Effective typography and height calculation are separate from colors. An exposed
 size change such as 13.1→13.2 notifies that size without another measurement when
@@ -537,7 +544,7 @@ is separate from color-only updates; IA does not introduce a workaround for it.
 | 4 | `motion.hoverBlend`, `pressedBlend` | 0.08, 0.16 | qreal `[0, 1]` |
 | 5 | `motion.semanticBlend` | 0.08 light / 0.12 dark | qreal `[0, 1]` |
 | 6 | `motion.disabledOpacity` | 1 | qreal `[0, 1]` |
-| 7 | `motion.pressInsetOpacity` | 0.28 | qreal `[0, 1]` |
+| 7 | `motion.pressInsetOpacity` | 0.16 | qreal `[0, 1]` |
 | 8 | `icons.strokeWidth` | 1.5 logical px | qreal `[0.25, 16]` |
 | 9 | `icons.check`, `minus`, `chevronDown`, `chevronRight`, `close`, `search` | QUrl values below | Absolute asset URL |
 
@@ -557,7 +564,7 @@ and must not interpret zero as a request for a zero-duration infinite loop.
 High contrast starts from the selected profile, strengthens main/secondary/
 placeholder text and outlines to black (light) or white (dark), makes selection
 opaque, and imposes border/focus width floors of 2/3. Its accent remains exact;
-missing semantic companions use the same accent-derived recipe and the selected
+selection bands stay neutral with ordinary text. Missing semantic companions use the same accent-derived recipe and the selected
 readability floor. Labels target 7:1 in both modes. Shared foreground derivation
 covers normal, hover and pressed states, and semantic borders still follow text.
 Explicit colors win in both contrast modes.
@@ -571,20 +578,47 @@ library to silently rewrite their inputs.
 
 ## Press Feedback
 
+A neutral `IAButton` has a shallow lit face: `StateColors.faceColor` is the top
+tone and `backgroundColor` the bottom one, with a one pixel lift in the `shadow`
+color. The top tone is the lighter of content and a 5% white lift, and is used only
+when the label still reads on it. Primary, Caution, Destructive, explicit
+application or local fills and high contrast are flat and exact, as are hover and
+press. `ControlBackground.raised` opts in; other surfaces create no relief objects.
+
 `IAButton` and `IAToolButton` signal press with a shared inner shadow along the
-inside top edge and a downward content shift, keeping their resting/hover fill
-(or selected/inactive fill when checked). `metrics.pressInsetDepth`,
+inside top edge and a downward content shift. Pointer presses also use the
+pressed fill. Checked buttons and keyboard-focused actions keep their current
+pair under the inset so the focus border stays stable. `metrics.pressInsetDepth`,
 `metrics.pressContentShift`, and `motion.pressInsetOpacity` size this inset;
 their defaults are the same in light/dark schemes and compact/touch densities.
 The shift is visual only: implicit size, baseline and layout do not change.
 Release removes the inset and shift, and disabled controls never show them.
 There is no press animation, including with reduced motion.
 
-Other controls retain their pressed fills. The `*Pressed` palette roles and
-`motion.pressedBlend` remain available for those controls, selection and shared
-label derivation. `IAButton` and `IAToolButton` no longer expose a local
-`pressedBackgroundColor` override; the property remains on `ControlAppearance`
-and controls that consume pressed fills.
+Every interactive control exposes its `pressedBackgroundColor`; without one, a
+local background derives it.
+
+## Floating Surfaces
+
+Menus, popups, dialogs and tooltips share Foundation's `PopupBackground`: a fine
+`separator` edge (none on tooltips) and one shadow from `shadowRadius`,
+`shadowOffset` and `shadow`. It is drawn only for `Popup.Item`. A `Popup.Window`
+surface ends at its own rectangle, so it creates no shadow that would be cut off.
+
+## Selected Rows
+
+`IAItemDelegate` tints a selected row and shows one trailing check. Its shared
+neutral row table seeds selection with 21% of the visible accent over the
+content backdrop, half that for inactive selection, and resolves text against
+both. The normal feedback search still distinguishes the row from hover.
+Explicit selection colors and local overrides retain precedence. High contrast
+uses the original selection bands. This treatment leaves the palette roles
+`selection` and `inactiveSelection` and their other consumers intact. The check is
+created only while selected and shortens the label lane instead of covering it;
+the natural width always includes it.
+Set `selectionMark: false` where a composition draws its own, or bind it to the
+committed value. `menuHighlight: true` selects the exact menu highlight for rows
+in a popup list. Hover stays neutral.
 
 ## Local Appearance
 
@@ -647,8 +681,8 @@ foreground. This choice is computed only by the shared/private table builder.
 An invalid field keeps its resolved invalid border color while focused. The small
 owning table value also snapshots `metrics.focusWidth`, exposed on each returned
 entry as `focusedBorderWidth`; width-only changes notify without rebuilding colors.
-Press-inset controls still select their resting,
-hover or selected fill rather than the pressed fill. One pure Foundation QML
+Checked or keyboard-focused press-inset controls keep the pre-press pair;
+other action presses select the pressed fill. One pure Foundation QML
 function, `ControlState.of(enabled, down, hovered, selected, active, insetPress)`,
 maps the template flags to this index; it performs no C++ resolution or color
 math. Backgrounds and indicators read one indexed entry. Choice labels continue
@@ -689,12 +723,12 @@ successful results stay exact; if weaker proposals also fail, the original
 best effort and warning stay exact. Interval-end checks are bounded best effort
 for unusual full-precision colored inputs, not a continuous-space optimizer.
 
-Button, tool, delegate, tab and choice tables reserve pairwise distance 4 among
+Button, tool, delegate, segment and choice tables reserve pairwise distance 4 among
 Rest, Hover, Selected and SelectedHover. An already-distinct selected seed is
 retained; otherwise the same bounded search starts from it with `pressedBlend`,
 reserving Rest and Hover. SelectedHover derives from that selected fill with
-`hoverBlend`, reserving all three siblings. Ordinary row/tab fills remain neutral;
-no accent tint is added. Inset press behavior is unchanged. A transparent resting
+`hoverBlend`, reserving all three siblings. Row hover stays neutral. Tabs mark
+the current page with an underline instead of a selected fill. A transparent resting
 background keeps a transparent disabled background unless explicitly overridden.
 Only table construction performs these searches: unmodified controls share the
 palette's memoized table, genuine local branches cache their own finished table,
@@ -734,26 +768,29 @@ and radios remove the logical leading inset so their indicator edge aligns with
 a preceding field/group label, mirrored in RTL; their trailing padding, vertical
 hit target and indicator/text gap are unchanged. Standalone switches retain both
 horizontal insets. Explicit native leftPadding/rightPadding remain caller-owned.
-Each choice has an unchanged outer outline and an inset center positioned by
-the resting `metrics.borderWidth` plus `metrics.choiceGap`. Focus thickens the
-border inward into that gap without moving or shrinking the center, track or
-thumb. Native antialiasing can partially cover a narrow gap's pixels.
-Checkboxes use a rounded square (`metrics.choiceCenterRadius`, independent of
-outline thickness) with a check/mixed icon, radios a dot, and switches an inner capsule with
+Box and switch fills start after a constant lane of `metrics.focusWidth`. The
+resting outline occupies its outer part and the focus edge fills it exactly, so no
+fill, check, thumb or label changes with focus. Unless the caller owns it, the focus
+color is resolved against both the page and the adjoining fill. A radio dot sits
+`metrics.borderWidth` plus `metrics.choiceGap` inside its outline.
+Checkboxes use a rounded square (`metrics.choiceCenterRadius` or a local
+`controlRadius`) with a check/mixed icon, radios a dot, and switches a capsule with
 a thumb constrained to its end slot. The state table supplies `choiceGapColor`,
 `choiceCenterColor`, `choiceMarkColor` and `choiceTrackColor`. The default on pair
-uses the accent hue/chroma with its tone resolved for a light mark at the 7:1
-target; explicit selected/inactive pairs remain exact. Hover and press compose
+uses the accent hue and chroma with its tone resolved for a light mark at the
+7:1 label target. The normal feedback search preserves separation from rest
+and hover. The selected edge uses `accentText`; explicit selected/inactive
+pairs and borders remain exact. Hover and press compose
 with the on center without erasing its meaning. Off switches use a neutral track
-and contrasting ordinary foreground thumb; disabled-on retains a neutral center
+and a `secondaryText` thumb unless the foreground is overridden; disabled-on retains a neutral center
 and paired mark. Explicit ordinary off/hover/pressed/disabled backgrounds still
 own the switch's inner off track; the default neutral track is used only when
 that state is unowned. The ordinary state tuple retains its existing precedence;
 the choice center/mark roles carry the persistent on pair independently.
 Colors are built once per shared palette table (or cached local
 override table); QML performs only state/role selection. Focus contrast is measured
-against the outline's gap/backdrop, not the separate accent center; its fallback
-is the outline role on that same backdrop, not the inner center's light mark.
+against the outline's backdrop and, for the shared role, the adjoining fill. An
+owned focus color falls back to the outline role on that backdrop.
 Inset backgrounds create their Gradient and stops only when `pressInset` is used;
 their decorative shading stays clipped inside the current painted border,
 including while focused, rather than using the fixed indicator-content inset.
@@ -767,49 +804,39 @@ No public control property/alias is changed. A fill-only edit now
 emits `stateTableChanged` because fill is represented in the table; unrelated
 font/geometry changes still do not.
 
-`IATabBar` uses the passive `tabBar` family: one quiet track, unchanged `spacingXS`
-insets and a `spacingXS` gap between adjacent segments (4 logical pixels by
-default), with no resting border. Its native writable `spacing` can override
-the gap. Foundation's `SegmentGroup` shares the horizontal ListView construction
-and track Component, exposing `createBackground(parentItem)` for the native
-template's background slot. The track is created once, not recreated by palette,
-selection, hover or size changes. Qt retains content ownership, implicit sizing,
-mirroring and overflow scrolling; Foundation imports no Controls.
-The `tab` family selects a raised
-`content` segment in light mode and `controlHover` in dark mode. The track is
-finalized once by the same bounded feedback recipe, reserving both the raised
-segment and effective canvas at distance 4. Only this track search evaluates on
-canvas; ordinary text diagnostics retain their content/canvas backdrop. Explicit
+`IATabBar` changes the page. Its transparent `tabBar` family has no insets and one
+baseline in `borderColor`. A current `IATabButton` is never filled: Foundation's
+`TabBackground` underlines it on that baseline in its selected label color.
+The table uses `accentText`, adjusting its tone against both the page and
+hover fill when needed for contrast. Explicit label overrides stay exact.
+Hover and press fill behind the label, and focus draws the ordinary inward border,
+so all three stay distinct from the current page.
+
+`IASegmentedControl` sits on the `segmentTrack` family's quiet track with
+`spacingXS` insets and gap. Its native writable `spacing` can override the gap.
+The selected `segment` keeps the `content` face in light schemes and `controlHover`
+in dark ones. Its edge is `outline` in light schemes, `accentText` in dark ones,
+or a local `borderColor`. It also has a one
+pixel lift, inside a hairline inset of its own slot. Hover alone never gets
+that edge. Track corners add the inset to `controlRadius` and stay concentric.
+Foundation's `SegmentGroup` owns the horizontal ListView that both groups share and
+the track, through `createBackground(parentItem)`. The track is created once.
+Qt retains content ownership, sizing, mirroring, navigation and overflow scrolling.
+
+The track is finalized once by the bounded feedback recipe, reserving both the
+raised segment and effective canvas at distance 4. Only this search evaluates on
+canvas; text diagnostics retain their content/canvas backdrop. Explicit
 application and local backgrounds remain exact, including equal-valued and
 translucent assignments. Sparse local branches carry the same surround input,
-so live canvas changes rederive unowned tracks. Hover reserves the raised segment before deriving its own fill, so
-feedback cannot consume the current segment's color. Tab feedback and focus are evaluated against that finished track,
-not the content surface behind the group. Explicit local colors remain exact;
-Qt still owns current index, keyboard navigation and scrolling.
-The existing 3:1 focused-border rule can therefore choose the label color for
-an unselected light-high tab, or a hovered light tab, rather than the accent.
-The selected segment's focus frame and leading marker are unchanged.
-
-Current enabled tabs and segmented choices share Foundation's `SegmentBackground`,
-a shared owner of two full-size native rounded `ControlBackground` frames. A
-complementary hard clip assigns each pixel to exactly one frame; the leading
-frame uses the exact effective accent (left LTR, right RTL). Both frames keep
-identical geometry and the original native border, including antialiasing.
-The cap extent is the finished focused border width plus two logical
-pixels: four normally, five in high contrast. Focus paints the unchanged native
-inward frame over the cap, leaving two pixels inside; focus never resizes it.
-Hover, press and inactive selection retain the cap and existing finished state
-fills. Unselected and disabled members have no cap. Live accent/direction/contrast
-changes preserve the native control and background. Local fill, focus and radius
-overrides keep their existing ownership; a consumer's custom background replaces
-this artwork. The group track and spacing are unchanged.
+so live canvas changes rederive unowned tracks. Hover reserves the raised segment
+before deriving its own fill. Segment feedback and focus are evaluated against
+the finished track, not the content surface behind the group.
 
 ### Segmented choices and switch rows
 
 `IASegmentedControl` selects a value, rather than a page. Its entries are
-`IASegmentedButton` children. It shares the tab track, spacingXS gap, tab state
-palette and appearance aliases; no separate tab-versus-segmented visual treatment
-is defined yet. The container manages equal member widths/heights through public
+`IASegmentedButton` children. It has its own
+track and raised selection, and the ordinary appearance aliases. The container manages equal member widths/heights through public
 bindings. Its natural size comes from member implicit dimensions, and a narrow
 allocation scrolls rather than overlapping labels. Taking a member out restores
 its previous width/height values or bindings.
@@ -869,21 +896,23 @@ delegates/menu items do not reinterpret navigation highlight as Primary.
 
 | # | Family | Neutral Base / Differences |
 |---|---|---|
-| 1 | `button` (default) | `control` / `text`; `controlHeight` |
+| 1 | `button` (default), `colorWell` | `control` / `text`; `controlHeight`; buttons use `actionWeight` |
 | 2 | `tool` | Transparent / text; `toolHeight` |
 | 3 | `field` | `content` / text; `controlHeight` |
 | 4 | `surface` | `content` / text; content-derived height |
 | 5 | `popup` | `popup` / text; `popupRadius`, `popupPadding`, content-derived height |
 | 6 | `label` | Transparent / text; content-derived height |
-| 7 | `delegate`, `tab` | Transparent / text; `rowHeight` |
-| 8 | `choice` | Transparent / text; `controlHeight` |
+| 7 | `delegate`, `tab`, `segment` | Transparent / text; `rowHeight`; accent-tinted row, underlined page or raised segment when selected |
+| 8 | `choice` | Transparent / text; `controlHeight`, `choiceCenterRadius` |
 | 9 | `tooltip` | Tooltip background/text; `supportingSize`; no hover/press recoloring |
 | 10 | `menuItem` | Delegate geometry/resting mapping; exact accent/onAccent navigation highlight with conditional inward outline |
-| 11 | `tabBar` | Quiet `control`-seeded group track; `spacingXS` insets; no interaction recoloring |
-| 12 | `slider` | Neutral thumb with interaction feedback; independent neutral value remainder and accent fill |
+| 11 | `tabBar`, `segmentTrack` | Transparent page edge with a `separator` baseline and no insets; quiet `control`-seeded track with `spacingXS` insets |
+| 12 | `slider` | Content thumb with an `accentText` edge and interaction feedback; independent neutral value remainder and accent fill |
 | 13 | `progress` | Passive neutral value remainder and accent fill |
 | 14 | `scrollBar` | Transparent track; quiet neutral position/extent thumb with stronger hover/press roles |
 
+`QuietDestructive` keeps the neutral surface with `errorText`, for removal actions
+that should not compete with a primary one.
 Primary/Caution/Destructive choose their solid surface, text and outline roles.
 Hover and pressed use the matching semantic states; selection uses the pressed
 surface, and inactive selection uses the normal surface with the same paired text
@@ -1018,7 +1047,7 @@ The default `-1` selects exactly one completion: the first present button in
 Ok/Open/Save/SaveAll/Retry/Ignore order, then Yes/YesToAll, then Apply. Set a
 standard-button enum to choose another completion, or `NoButton` for none.
 Missing or non-completion choices produce no Primary button; Cancel/Close stay
-neutral and Discard stays Destructive. Custom buttons retain their own tones.
+neutral and Discard is QuietDestructive, so one action has a solid fill. Custom buttons retain their own tones.
 
 Horizontal footer layout publishes a component-local snapshot during Qt Quick's
 normal polish phase. `contentWidth` is the allocated lane (at least the available
@@ -1031,11 +1060,12 @@ vertical sizing and model/index/focus/input behavior remain owned by Qt.
 The Controls-local layout helper and underscored bindings are implementation
 details, not an application API or a way to synchronously force polishing.
 
-`IADialog` uses `dialogMinWidth`, not the menu width floor. Its popup padding
+`IADialog` uses `dialogMinWidth`, not the menu width floor. Its padding, at least
+`spacingL` by `spacingS` and otherwise the popup padding,
 defines the header, content and footer edges; the owned footer takes those same
 four insets explicitly, without offsets. `ControlAppearance.headingPixelSize`
-and `headingWeight` expose the shared heading/emphasis roles for owned title
-text. Explicit local `fontPixelSize`/`fontWeight`, including equal-valued
+and `headingWeight` expose the heading/emphasis roles for owned title text; the
+popup family uses `titleSize`. Explicit local `fontPixelSize`/`fontWeight`, including equal-valued
 assignments, win for both ordinary text and the heading; reset resumes the live
 roles. The dialog forwards ordinary typography to its standard buttons and
 heading typography to its title. Surface/radius overrides remain on the dialog

@@ -27,7 +27,7 @@ T.ComboBox {
     readonly property alias appearanceDiagnostics: appearance.diagnostics
     function resetAppearance(): void { appearance.resetOverrides(); }
 
-    IA.ControlAppearance { id: appearance; source: IA.Appearance; family: "button" }
+    IA.ControlAppearance { id: appearance; source: IA.Appearance; family: "field" }
     implicitWidth: Math.max(IA.Appearance.metrics.fieldWidth,
         implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: Math.max(implicitContentHeight + topPadding + bottomPadding, minimumHeight)
@@ -44,10 +44,12 @@ T.ComboBox {
         width: control.height
         height: control.height
         LayoutMirroring.enabled: control.mirrored
+        anchors.alignWhenCentered: false
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: parent.right
         IA.Icon {
             objectName: "iaComboChevron"
+            anchors.alignWhenCentered: false
             anchors.centerIn: parent
             width: IA.Appearance.metrics.iconSize
             height: IA.Appearance.metrics.iconSize
@@ -109,7 +111,7 @@ T.ComboBox {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
             color: control.leadingColor
-            radius: IA.Appearance.metrics.controlRadius
+            radius: IA.Appearance.metrics.choiceCenterRadius
             border.width: IA.Appearance.metrics.hairlineWidth / Screen.devicePixelRatio
             border.color: IA.Appearance.colors.outline
         }
@@ -130,6 +132,8 @@ T.ComboBox {
         width: ListView.view ? ListView.view.width : 0
         text: model[control.textRole || "modelData"]
         highlighted: control.highlightedIndex === index
+        menuHighlight: true
+        selectionMark: control.currentIndex === index
         hoverEnabled: control.hoverEnabled
         fontFamily: appearance.fontFamily
         fontPixelSize: appearance.fontPixelSize

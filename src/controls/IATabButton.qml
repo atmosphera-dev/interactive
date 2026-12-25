@@ -36,9 +36,11 @@ T.TabButton {
     icon.width: IA.Appearance.metrics.iconSize
     icon.height: IA.Appearance.metrics.iconSize
     icon.color: surface.foregroundColor
-    contentItem: IA.IconLabel {
+    contentItem: IA.SelectableLabel {
         text: control.text
-        font: control.font
+        regularFont: control.font
+        emphasisWeight: appearance.headingWeight
+        emphasized: control.checked
         color: surface.foregroundColor
         iconName: control.icon.name
         iconSource: IA.IconSource.resolve(control, control.icon.source)
@@ -50,9 +52,8 @@ T.TabButton {
         spacing: control.spacing
         mirrored: control.mirrored
     }
-    background: IA.SegmentBackground {
+    background: IA.TabBackground {
         id: surface
-        mirrored: control.mirrored
         resolvedAppearance: appearance
         controlEnabled: control.enabled
         down: control.down
@@ -60,6 +61,5 @@ T.TabButton {
         selected: control.checked
         active: control.Window.active
         focused: control.visualFocus
-        outlined: false
     }
 }

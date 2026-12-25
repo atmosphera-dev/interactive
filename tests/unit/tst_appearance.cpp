@@ -4,6 +4,7 @@
 #include "ControlAppearance.h"
 #include "SeparatorAppearance.h"
 #include "ScreenGeometry.h"
+#include "TokenDefinitions.h"
 #include "TokenSchema.h"
 #include "AppearanceTrace_p.h"
 #include "TestTraceSetup.h"
@@ -87,6 +88,13 @@ QColor opaqueOver(const QColor &foreground, const QColor &background)
 }
 
 // Independent sRGB oracle: do not validate the resolver with its own contrast math.
+QColor mixed(const QColor &base, const QColor &toward, qreal amount)
+{
+    const auto mix = [amount](qreal a, qreal b) { return a + (b - a) * amount; };
+    return QColor::fromRgbF(mix(base.redF(), toward.redF()), mix(base.greenF(), toward.greenF()),
+        mix(base.blueF(), toward.blueF()));
+}
+
 qreal rgbLuminance(const QColor &color)
 {
     const auto linear = [](qreal channel) {
@@ -411,7 +419,390 @@ private slots:
     void valueAndScrollRoles();
     void stateSweepDoesNoFoundationWork();
     void appearanceMetaObjectIsPublic();
+    void satinNeutralFace();
+    void satinSelectionTint();
+    void satinChoicePairs();
+    void satinTabsAndSegments();
+    void tabOwnedSelectionHover();
+    void switchThumbOnOwnedTracks();
+    void quietDestructive();
+    void satinTypography();
 };
+
+void AppearanceTests::satinNeutralFace()
+{
+    Appearance source;
+    ControlAppearance button;
+    button.setSource(&source);
+    for (const auto *scheme : {"light", "dark"}) {
+        source.setInput({{QStringLiteral("scheme"), QLatin1String(scheme)}});
+        const auto rest = button.stateTable().colors(Presentation::Rest);
+        QCOMPARE(rest.backgroundColor(), source.colors()->control());
+        // A light surround is already the brighter tone; a dark one is not.
+        QCOMPARE(rest.faceColor().rgb(), QLatin1String(scheme) == QLatin1String("light")
+            ? source.colors()->content().rgb() : mixed(source.colors()->control(), QColor(Qt::white), 0.05).rgb());
+        QVERIFY(rgbLuminance(rest.faceColor()) > rgbLuminance(rest.backgroundColor()));
+        verifyReadableContrast(rest.foregroundColor(), rest.faceColor(), source.colors()->content(), 5);
+        for (int i = Presentation::Hover; i <= Presentation::Disabled; ++i) {
+            const auto entry = button.stateTable().colors(Presentation::State(i));
+            QCOMPARE(entry.faceColor(), entry.backgroundColor());
+        }
+        // Semantic fills and every other family remain flat and exact.
+        button.setTone(Presentation::Primary);
+        QCOMPARE(button.stateTable().colors(Presentation::Rest).faceColor(), source.colors()->primarySurface());
+        button.resetOverrides();
+        button.setTone(Presentation::Auto);
+        button.setFamily(QStringLiteral("field"));
+        QCOMPARE(button.stateTable().colors(Presentation::Rest).faceColor(), source.colors()->content());
+        button.setFamily(QStringLiteral("button"));
+        // Local and application fills own the whole face; reset restores it.
+        button.setBackgroundColor(QColor("#123456"));
+        QCOMPARE(button.stateTable().colors(Presentation::Rest).faceColor(), QColor("#123456"));
+        button.resetBackgroundColor();
+        QCOMPARE(button.stateTable().colors(Presentation::Rest), rest);
+        source.setInput(paletteInput(QLatin1String(scheme), QStringLiteral("normal"),
+            {{QStringLiteral("control"), QColor("#ccd0d4")}}));
+        QCOMPARE(button.stateTable().colors(Presentation::Rest).faceColor(), QColor("#ccd0d4"));
+        source.setInput(paletteInput(QLatin1String(scheme), QStringLiteral("high"), {}));
+        QCOMPARE(button.stateTable().colors(Presentation::Rest).faceColor(), source.colors()->control());
+    }
+}
+
+void AppearanceTests::satinSelectionTint()
+{
+    Appearance source;
+    ControlAppearance row;
+    row.setSource(&source);
+    row.setFamily(QStringLiteral("delegate"));
+    for (const auto *scheme : {"light", "dark"}) {
+        source.setInput(paletteInput(QLatin1String(scheme), QStringLiteral("normal"), {}));
+        const auto original = source.colors()->selection();
+        const auto inactive = source.colors()->inactiveSelection();
+        for (const QColor &accent : {QColor("#5C9CF5"), QColor("#8644B8"), QColor("#808080"), QColor("#ff00ff"), QColor("#8040d0f0")}) {
+            source.setInput(paletteInput(QLatin1String(scheme), QStringLiteral("normal"), {{QStringLiteral("accent"), accent}}));
+            const auto *colors = source.colors();
+            QCOMPARE(colors->accent(), accent);
+            QCOMPARE(colors->selection(), original);
+            QCOMPARE(colors->inactiveSelection(), inactive);
+            const auto visible = opaqueOver(accent, colors->content());
+            QCOMPARE(row.inactiveBackgroundColor().rgb(), mixed(colors->content(), visible, SelectionTint / 2).rgb());
+            const auto selected = row.stateTable().colors(Presentation::Selected);
+            const auto hover = row.stateTable().colors(Presentation::Hover);
+            const auto tint = mixed(colors->content(), visible, SelectionTint);
+            QCOMPARE(selected.backgroundColor(), stateFeedback(tint, selected.foregroundColor(), source.motion()->pressedBlend(),
+                colors->content(), 5, {row.backgroundColor(), hover.backgroundColor()}, true));
+            verifyReadableContrast(selected.foregroundColor(), selected.backgroundColor(), colors->content(), 5);
+            verifyReadableContrast(row.inactiveForegroundColor(), row.inactiveBackgroundColor(), colors->content(), 7);
+            QVERIFY(visibleDistance(selected.backgroundColor(), hover.backgroundColor(), colors->content()) >= 4);
+            QCOMPARE(hover.foregroundColor(), colors->text());
+        }
+        source.setInput(paletteInput(QLatin1String(scheme), QStringLiteral("normal"),
+            {{QStringLiteral("selection"), QColor("#ddccbb")}, {QStringLiteral("inactiveSelection"), QColor("#ccbbaa")}}));
+        QCOMPARE(source.colors()->selection(), QColor("#ddccbb"));
+        QCOMPARE(row.selectedBackgroundColor(), QColor("#ddccbb"));
+        QCOMPARE(row.inactiveBackgroundColor(), QColor("#ccbbaa"));
+        row.setSelectedBackgroundColor(QColor("#90443322"));
+        row.setSelectedForegroundColor(QColor("#abcabc"));
+        QCOMPARE(row.stateTable().colors(Presentation::Selected).backgroundColor(), QColor("#90443322"));
+        QCOMPARE(row.stateTable().colors(Presentation::Selected).foregroundColor(), QColor("#abcabc"));
+        row.resetOverrides();
+        QCOMPARE(row.selectedBackgroundColor(), source.colors()->selection());
+        source.setInput(paletteInput(QLatin1String(scheme), QStringLiteral("high"), {}));
+        QCOMPARE(row.selectedForegroundColor(), source.colors()->text());
+        QCOMPARE(source.colors()->selection(), QColor(QLatin1String(scheme) == QLatin1String("dark") ? "#363A40" : "#DDE2E7"));
+    }
+}
+
+void AppearanceTests::satinChoicePairs()
+{
+    Appearance source;
+    ControlAppearance choice;
+    choice.setSource(&source);
+    choice.setFamily(QStringLiteral("choice"));
+    QCOMPARE(choice.controlRadius(), source.metrics()->choiceCenterRadius());
+    for (const auto *scheme : {"light", "dark"}) {
+        for (const QColor &accent : {QColor("#5C9CF5"), QColor("#8644B8"), QColor("#F2F3F5"), QColor("#22252A"),
+                 QColor("#808080"), QColor("#0A1A5C"), QColor("#F5D90A"), QColor("#8040d0f0")}) {
+            source.setInput(paletteInput(QLatin1String(scheme), QStringLiteral("normal"), {{QStringLiteral("accent"), accent}}));
+            const auto selected = choice.stateTable().colors(Presentation::Selected);
+            const QColor seed = TokenSchema::contrastingText(accent, {QColor(Qt::white)}, source.colors()->content(), 7);
+            QCOMPARE(selected.choiceCenterColor(), stateFeedback(seed, QColor(Qt::white), source.motion()->pressedBlend(),
+                source.colors()->content(), 5, {choice.backgroundColor(), choice.hoverBackgroundColor()}, true));
+            QCOMPARE(selected.choiceMarkColor(), QColor(Qt::white));
+            verifyReadableContrast(selected.choiceMarkColor(), selected.choiceCenterColor(), source.colors()->content(), 7);
+            // The edge keeps a pale or matching accent identifiable.
+            QCOMPARE(selected.borderColor(), source.colors()->accentText());
+            const auto rest = choice.stateTable().colors(Presentation::Rest);
+            QCOMPARE(rest.borderColor(), source.colors()->outline());
+            QCOMPARE(rest.thumbColor(), source.colors()->secondaryText());
+            // Focus touches the fill: both of its sides must stay visible.
+            for (const auto state : {Presentation::Selected, Presentation::SelectedHover, Presentation::Inactive}) {
+                const auto entry = choice.stateTable().colors(state);
+                const auto weakest = [&](const QColor &edge) {
+                    return std::min(rgbContrast(edge, source.colors()->content()), rgbContrast(edge, entry.choiceCenterColor()));
+                };
+                // Some fills leave no 3:1 edge; then the best gray is the bar.
+                qreal attainable = 0;
+                for (int level = 0; level < 256; ++level)
+                    attainable = std::max(attainable, weakest(QColor(level, level, level)));
+                const qreal actual = weakest(entry.focusedBorderColor());
+                QVERIFY2(actual >= std::min(3.0, attainable * 0.98), qPrintable(QStringLiteral("%1 %2 %3 of %4")
+                    .arg(QLatin1String(scheme), accent.name()).arg(actual).arg(attainable)));
+            }
+        }
+    }
+    choice.setBorderColor(QColor("#123456"));
+    QCOMPARE(choice.stateTable().colors(Presentation::Selected).borderColor(), QColor("#123456"));
+    choice.resetOverrides();
+    choice.setValidation(Presentation::Invalid);
+    QCOMPARE(choice.stateTable().colors(Presentation::Selected).borderColor(), source.colors()->errorText());
+    choice.setValidation(Presentation::Valid);
+    QCOMPARE(choice.stateTable().colors(Presentation::Rest).borderColor(), source.colors()->successText());
+    // Shared edge and thumb inputs reach an already bound facade.
+    choice.setValidation(Presentation::None);
+    QSignalSpy changed(&choice, &ControlAppearance::stateTableChanged);
+    source.setInput(paletteInput(QStringLiteral("dark"), QStringLiteral("normal"),
+        {{QStringLiteral("accent"), QColor("#22252A")}, {QStringLiteral("accentText"), QColor("#abcdef")}}));
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(choice.stateTable().colors(Presentation::Selected).borderColor(), QColor("#abcdef"));
+}
+
+void AppearanceTests::satinTabsAndSegments()
+{
+    Appearance source;
+    ControlAppearance tab, bar, segment;
+    for (const auto pair : {std::pair{&tab, "tab"}, std::pair{&bar, "tabBar"}, std::pair{&segment, "segment"}}) {
+        pair.first->setSource(&source);
+        pair.first->setFamily(QLatin1String(pair.second));
+    }
+    for (const auto *scheme : {"light", "dark"}) {
+        for (const auto *contrast : {"normal", "high"}) {
+            source.setInput(paletteInput(QLatin1String(scheme), QLatin1String(contrast), {}));
+            const auto *colors = source.colors();
+            const qreal floor = QLatin1String(contrast) == QLatin1String("high") ? 7 : 5;
+            QCOMPARE(bar.backgroundColor().alpha(), 0);
+            QCOMPARE(bar.borderColor(), colors->separator());
+            QCOMPARE(bar.verticalPadding(), 0.0);
+            // The current page keeps its label color while hover fills behind it.
+            QCOMPARE(tab.stateTable().colors(Presentation::Selected).backgroundColor().alpha(), 0);
+            QCOMPARE(tab.stateTable().colors(Presentation::SelectedHover).backgroundColor(), tab.hoverBackgroundColor());
+            const QColor pageLabel = TokenSchema::contrastingText(colors->accentText(),
+                {tab.selectedBackgroundColor(), tab.hoverBackgroundColor()}, colors->content(), floor);
+            for (const auto state : {Presentation::Selected, Presentation::SelectedHover, Presentation::Inactive}) {
+                const auto entry = tab.stateTable().colors(state);
+                QCOMPARE(entry.foregroundColor(), pageLabel);
+                verifyReadableContrast(entry.foregroundColor(), entry.backgroundColor(), colors->content(), floor);
+            }
+            tab.setSelectedForegroundColor(colors->accentText());
+            QCOMPARE(tab.stateTable().colors(Presentation::SelectedHover).foregroundColor(), colors->accentText());
+            tab.resetOverrides();
+            QCOMPARE(tab.selectedForegroundColor(), pageLabel);
+            const QColor edge = QLatin1String(scheme) == QLatin1String("dark") ? colors->accentText() : colors->outline();
+            for (const auto state : {Presentation::Selected, Presentation::SelectedHover,
+                     Presentation::SelectedPressed, Presentation::Inactive, Presentation::InactiveHover}) {
+                QCOMPARE(segment.stateTable().colors(state).borderColor(), edge);
+                QCOMPARE(segment.stateTable().colors(state).borderWidth(), source.metrics()->borderWidth());
+            }
+            for (const auto state : {Presentation::Rest, Presentation::Hover, Presentation::Pressed, Presentation::Disabled})
+                QCOMPARE(segment.stateTable().colors(state).borderWidth(), 0.0);
+        }
+    }
+}
+
+void AppearanceTests::tabOwnedSelectionHover()
+{
+    Appearance source;
+    ControlAppearance tab, peer;
+    for (auto *control : {&tab, &peer}) {
+        control->setSource(&source);
+        control->setFamily(QStringLiteral("tab"));
+    }
+    for (const auto *scheme : {"light", "dark"}) {
+        for (const auto *contrast : {"normal", "high"}) {
+            source.setInput(paletteInput(QLatin1String(scheme), QLatin1String(contrast), {}));
+            const QColor backdrop = opaqueOver(source.colors()->content(), source.colors()->canvas());
+            const bool high = QLatin1String(contrast) == QLatin1String("high");
+            const qreal floor = high ? 7 : 5;
+            const auto verifyOwnedFill = [&](const QColor &fill, bool distinct) {
+                const auto selected = tab.stateTable().colors(Presentation::Selected);
+                const auto hover = tab.stateTable().colors(Presentation::SelectedHover);
+                const QString context = QStringLiteral("%1 %2 %3 hover=%4").arg(QLatin1String(scheme),
+                    QLatin1String(contrast), fill.name(), hover.backgroundColor().name());
+                QCOMPARE(selected.backgroundColor(), fill);
+                QCOMPARE(hover.foregroundColor(), selected.foregroundColor());
+                verifyReadableContrast(selected.foregroundColor(), fill, backdrop, floor, context);
+                verifyReadableContrast(hover.foregroundColor(), hover.backgroundColor(), backdrop, floor, context);
+                // Feedback starts from the owned fill, not from the ordinary hover.
+                const QList<QColor> reserved{tab.backgroundColor(), tab.hoverBackgroundColor(), fill};
+                verifyFeedbackOutcome(hover.backgroundColor(),
+                    stateFeedback(fill, hover.foregroundColor(), source.motion()->hoverBlend(), backdrop, floor, reserved),
+                    hover.foregroundColor(), reserved, backdrop, floor, tab.diagnostics());
+                QVERIFY2(hover.backgroundColor() != tab.hoverBackgroundColor(), qPrintable(context));
+                if (distinct) {
+                    for (const auto &other : reserved)
+                        QVERIFY2(visibleDistance(hover.backgroundColor(), other, backdrop) >= 4, qPrintable(context));
+                }
+            };
+            const auto verifyOrdinaryHover = [&] {
+                QCOMPARE(tab.stateTable().colors(Presentation::Selected).backgroundColor().alpha(), 0);
+                QCOMPARE(tab.stateTable().colors(Presentation::SelectedHover).backgroundColor(), tab.hoverBackgroundColor());
+            };
+            verifyOrdinaryHover();
+            for (const QColor &fill : {QColor("#743185"), QColor("#F2D7FA")}) {
+                const bool deep = fill == QColor("#743185");
+                tab.setSelectedBackgroundColor(fill);
+                verifyOwnedFill(fill, deep || !high);
+                // An explicit label stays exact and drives the same derivation.
+                const QColor label(deep ? Qt::white : Qt::black);
+                tab.setSelectedForegroundColor(label);
+                QCOMPARE(tab.stateTable().colors(Presentation::SelectedHover).foregroundColor(), label);
+                verifyOwnedFill(fill, deep || !high);
+                // Owning the ordinary hover as well does not replace the selected fill.
+                tab.setHoverBackgroundColor(QColor("#4F8A6B"));
+                verifyOwnedFill(fill, deep || !high);
+                // Resetting only the fill returns to the page's (still owned) hover.
+                tab.resetSelectedBackgroundColor();
+                verifyOrdinaryHover();
+                QCOMPARE(tab.hoverBackgroundColor(), QColor("#4F8A6B"));
+                QCOMPARE(tab.selectedForegroundColor(), label);
+                tab.resetOverrides();
+                verifyOrdinaryHover();
+                QCOMPARE(tab.stateTable(), peer.stateTable());
+            }
+        }
+    }
+}
+
+void AppearanceTests::switchThumbOnOwnedTracks()
+{
+    struct Track { const char *property; Presentation::State state; };
+    const Track tracks[]{{"backgroundColor", Presentation::Rest}, {"hoverBackgroundColor", Presentation::Hover},
+        {"pressedBackgroundColor", Presentation::Pressed}};
+    Appearance source;
+    ControlAppearance choice, peer;
+    for (auto *control : {&choice, &peer}) {
+        control->setSource(&source);
+        control->setFamily(QStringLiteral("choice"));
+    }
+    for (const auto *scheme : {"light", "dark"}) {
+        for (const auto *contrast : {"normal", "high"}) {
+            source.setInput(paletteInput(QLatin1String(scheme), QLatin1String(contrast), {}));
+            const auto *colors = source.colors();
+            const QColor backdrop = opaqueOver(colors->content(), colors->canvas());
+            // Each off state's thumb is judged on that state's own track. Tracks may
+            // conflict, so no single thumb color is assumed to suit all of them.
+            const auto verifyVisible = [&](const QString &owner) {
+                for (const auto &track : tracks) {
+                    const auto entry = choice.stateTable().colors(track.state);
+                    verifyReadableContrast(entry.thumbColor(), entry.choiceTrackColor(), backdrop, 3,
+                        QStringLiteral("%1 %2 owned=%3 state=%4").arg(QLatin1String(scheme),
+                            QLatin1String(contrast), owner, QLatin1String(track.property)));
+                }
+            };
+            // On an owned track the thumb meets the text target, or the best any color can.
+            const auto verifyDerived = [&](const Track &track, const QString &owner) {
+                const auto entry = choice.stateTable().colors(track.state);
+                verifyDerivedContrast(entry.thumbColor(), {entry.choiceTrackColor()}, backdrop,
+                    QLatin1String(contrast) == QLatin1String("high") ? 7 : 5, owner);
+            };
+            const auto verifyExact = [&](const QColor &thumb) {
+                for (const auto &track : tracks)
+                    QCOMPARE(choice.stateTable().colors(track.state).thumbColor(), thumb);
+            };
+            const auto verifyReset = [&] {
+                choice.resetOverrides();
+                verifyExact(colors->secondaryText());
+                QCOMPARE(choice.stateTable(), peer.stateTable());
+            };
+            verifyExact(colors->secondaryText());
+            verifyVisible(QStringLiteral("none"));
+            // Both schemes' secondaryText defaults, plus a near-black and near-white track.
+            for (const QColor &fill : {QColor("#616873"), QColor("#B0B6C0"), QColor("#101214"), QColor("#F8F9FA")}) {
+                for (const auto &track : tracks) {
+                    const QString owner = QStringLiteral("%1=%2").arg(QLatin1String(track.property), fill.name());
+                    QVERIFY(choice.setProperty(track.property, fill));
+                    QCOMPARE(choice.stateTable().colors(track.state).choiceTrackColor(), fill);
+                    verifyVisible(owner);
+                    verifyDerived(track, owner);
+                    // An explicit foreground is exact, even when it matches the track.
+                    choice.setForegroundColor(fill);
+                    verifyExact(fill);
+                    choice.resetForegroundColor();
+                    QCOMPARE(choice.stateTable().colors(track.state).choiceTrackColor(), fill);
+                    verifyVisible(owner);
+                    verifyDerived(track, owner);
+                    verifyReset();
+                }
+            }
+            choice.setBackgroundColor(QColor("#F8F9FA"));
+            choice.setHoverBackgroundColor(QColor("#101214"));
+            choice.setPressedBackgroundColor(QColor("#616873"));
+            verifyVisible(QStringLiteral("conflicting"));
+            for (const auto &track : tracks)
+                verifyDerived(track, QStringLiteral("conflicting"));
+            choice.setForegroundColor(QColor("#C04020"));
+            verifyExact(QColor("#C04020"));
+            choice.resetForegroundColor();
+            verifyVisible(QStringLiteral("conflicting"));
+            for (const auto &track : tracks)
+                verifyDerived(track, QStringLiteral("conflicting"));
+            verifyReset();
+        }
+    }
+}
+
+void AppearanceTests::quietDestructive()
+{
+    Appearance source;
+    ControlAppearance action;
+    action.setSource(&source);
+    for (const auto *scheme : {"light", "dark"}) {
+        source.setInput({{QStringLiteral("scheme"), QLatin1String(scheme)}});
+        action.setTone(Presentation::QuietDestructive);
+        QCOMPARE(action.tone(), Presentation::QuietDestructive);
+        const auto rest = action.stateTable().colors(Presentation::Rest);
+        QCOMPARE(rest.backgroundColor(), source.colors()->control());
+        QCOMPARE(rest.foregroundColor(), source.colors()->errorText());
+        QCOMPARE(rest.borderColor(), source.colors()->outline());
+        for (const auto state : {Presentation::Rest, Presentation::Hover, Presentation::Pressed}) {
+            const auto entry = action.stateTable().colors(state);
+            verifyReadableContrast(entry.foregroundColor(), entry.backgroundColor(), source.colors()->content(), 5);
+        }
+        QVERIFY(action.diagnostics().isEmpty());
+        // The solid semantic presentation stays available explicitly.
+        action.setTone(Presentation::Destructive);
+        QCOMPARE(action.backgroundColor(), source.colors()->destructiveSurface());
+    }
+    action.setTone(Presentation::Tone(int(Presentation::QuietDestructive) + 1));
+    QCOMPARE(action.tone(), Presentation::Destructive);
+    QVERIFY(hasDiagnostic(action.diagnostics(), QStringLiteral("invalid-value"), QStringLiteral("tone")));
+}
+
+void AppearanceTests::satinTypography()
+{
+    Appearance source;
+    const auto *type = source.typography();
+    QCOMPARE((QList<qreal>{type->controlSize(), type->labelSize(), type->supportingSize(), type->headingSize(), type->titleSize()}),
+        (QList<qreal>{14, 13, 12, 16, 17}));
+    ControlAppearance dialog;
+    dialog.setSource(&source);
+    dialog.setFamily(QStringLiteral("popup"));
+    QCOMPARE(dialog.headingPixelSize(), 17.0);
+    source.setInput(tokenInput(QStringLiteral("typography"), {{QStringLiteral("titleSize"), 22}}));
+    QCOMPARE(dialog.headingPixelSize(), 22.0);
+    dialog.setFontPixelSize(19);
+    QCOMPARE(dialog.headingPixelSize(), 19.0);
+    // Composed actions take the shared weight until the caller sets one.
+    QCOMPARE(dialog.fontWeight(), 400);
+    QCOMPARE(dialog.actionWeight(), 550);
+    QSignalSpy action(&dialog, &ControlAppearance::actionWeightChanged);
+    dialog.setFontWeight(dialog.fontWeight());
+    QCOMPARE(dialog.actionWeight(), 400);
+    QCOMPARE(dialog.headingWeight(), 400);
+    dialog.resetFontWeight();
+    QCOMPARE(dialog.actionWeight(), 550);
+    QCOMPARE(action.count(), 2);
+}
 
 void AppearanceTests::appearanceMetaObjectIsPublic()
 {
@@ -436,9 +827,9 @@ void AppearanceTests::stateFeedbackMatrix()
                 opaqueOver(source.colors()->canvas(), QColor(Qt::white)));
             ControlAppearance track;
             track.setSource(&source);
-            track.setFamily(QStringLiteral("tabBar"));
-            for (const auto *family : {"button", "tool", "field", "delegate", "tab", "choice", "menuItem"}) {
-                const QColor backdrop = QLatin1String(family) == QLatin1String("tab")
+            track.setFamily(QStringLiteral("segmentTrack"));
+            for (const auto *family : {"button", "tool", "field", "delegate", "segment", "choice", "menuItem"}) {
+                const QColor backdrop = QLatin1String(family) == QLatin1String("segment")
                     ? opaqueOver(track.backgroundColor(), contentBackdrop) : contentBackdrop;
                 ControlAppearance control;
                 control.setSource(&source);
@@ -699,9 +1090,9 @@ void AppearanceTests::weakerFeedback()
     Appearance source;
     ControlAppearance tab, track;
     tab.setSource(&source);
-    tab.setFamily(QStringLiteral("tab"));
+    tab.setFamily(QStringLiteral("segment"));
     track.setSource(&source);
-    track.setFamily(QStringLiteral("tabBar"));
+    track.setFamily(QStringLiteral("segmentTrack"));
     for (const auto *contrast : {"normal", "high"}) {
         source.setInput({{QStringLiteral("contrast"), QLatin1String(contrast)}});
         const auto selected = tab.stateTable().colors(Presentation::Selected);
@@ -711,7 +1102,8 @@ void AppearanceTests::weakerFeedback()
             QVERIFY(visibleDistance(hover.backgroundColor(), reserved, backdrop) >= 4);
         verifyReadableContrast(hover.foregroundColor(), hover.backgroundColor(), backdrop,
             source.contrast() == QLatin1String("high") ? 7 : 5);
-        QVERIFY(rgbLuminance(hover.backgroundColor()) > rgbLuminance(backdrop));
+        QVERIFY2(rgbLuminance(hover.backgroundColor()) > rgbLuminance(backdrop),
+            qPrintable(hover.backgroundColor().name() + QLatin1Char('/') + backdrop.name()));
         QVERIFY(tab.diagnostics().isEmpty());
         const QList<QColor> reserved{tab.backgroundColor(), tab.hoverBackgroundColor(), selected.backgroundColor()};
         const QColor sampled = sampledWeakerFeedback(selected.backgroundColor(), selected.foregroundColor(),
@@ -761,9 +1153,9 @@ void AppearanceTests::tabTrackSurround()
     ControlAppearance track, local, tab;
     for (auto *control : {&track, &local, &tab})
         control->setSource(&source);
-    track.setFamily(QStringLiteral("tabBar"));
-    local.setFamily(QStringLiteral("tabBar"));
-    tab.setFamily(QStringLiteral("tab"));
+    track.setFamily(QStringLiteral("segmentTrack"));
+    local.setFamily(QStringLiteral("segmentTrack"));
+    tab.setFamily(QStringLiteral("segment"));
     local.setForegroundColor(source.colors()->text()); // Genuine sparse private branch.
     for (const auto *scheme : {"light", "dark"}) {
         for (const auto *contrast : {"normal", "high"}) {
@@ -834,9 +1226,9 @@ void AppearanceTests::tabModeAndSeparatorContracts()
     source.setInput(paletteInput(QStringLiteral("light"), QStringLiteral("normal"), frozenColors));
     ControlAppearance tab, track;
     tab.setSource(&source);
-    tab.setFamily(QStringLiteral("tab"));
+    tab.setFamily(QStringLiteral("segment"));
     track.setSource(&source);
-    track.setFamily(QStringLiteral("tabBar"));
+    track.setFamily(QStringLiteral("segmentTrack"));
     const auto light = tab.stateTable();
     QSignalSpy tabChanged(&tab, &ControlAppearance::stateTableChanged);
     QSignalSpy trackChanged(&track, &ControlAppearance::stateTableChanged);
@@ -871,7 +1263,8 @@ void AppearanceTests::tabModeAndSeparatorContracts()
 void AppearanceTests::stateTableEquivalence()
 {
     // Independent state and focused-border oracle, expressed in template flags.
-    const auto verify = [](const ControlAppearance &control) {
+    // The caller states whether it owns the selected fill: a tab's hover differs.
+    const auto verify = [](const ControlAppearance &control, bool ownsSelection = false) {
         struct Flags { Presentation::State state; bool enabled, down, hover, selected, active; };
         const Flags cases[]{
             {Presentation::Rest, true, false, false, false, true},
@@ -888,16 +1281,20 @@ void AppearanceTests::stateTableEquivalence()
             const auto *source = control.source();
             QColor backdrop = opaqueOver(source->colors()->content(),
                 opaqueOver(source->colors()->canvas(), QColor(Qt::white)));
-            if (control.family() == QLatin1String("tab")) {
+            if (control.family() == QLatin1String("segment")) {
                 ControlAppearance track;
                 track.setSource(control.source());
-                track.setFamily(QStringLiteral("tabBar"));
+                track.setFamily(QStringLiteral("segmentTrack"));
                 backdrop = opaqueOver(track.backgroundColor(), backdrop);
             }
             const bool selectable = control.family() == QLatin1String("button") || control.family() == QLatin1String("tool")
-                || control.family() == QLatin1String("delegate") || control.family() == QLatin1String("tab")
-                || control.family() == QLatin1String("choice");
-            const QColor background = flags.state == Presentation::SelectedHover && selectable
+                || control.family() == QLatin1String("delegate") || control.family() == QLatin1String("segment")
+                || control.family() == QLatin1String("choice")
+                || (control.family() == QLatin1String("tab") && ownsSelection);
+            // Without a caller-owned fill, a current page shows the ordinary hover.
+            const bool page = control.family() == QLatin1String("tab") && !ownsSelection;
+            const QColor background = flags.state == Presentation::SelectedHover && page ? control.hoverBackgroundColor()
+                : flags.state == Presentation::SelectedHover && selectable
                 ? stateFeedback(control.selectedBackgroundColor(), control.selectedForegroundColor(), source->motion()->hoverBlend(),
                     backdrop, source->contrast() == QLatin1String("high") ? 7 : 5,
                     {control.backgroundColor(), control.hoverBackgroundColor(), control.selectedBackgroundColor()})
@@ -916,11 +1313,24 @@ void AppearanceTests::stateTableEquivalence()
             else
                 QCOMPARE(entry.backgroundColor(), background);
             QCOMPARE(entry.foregroundColor(), foreground);
-            QCOMPARE(entry.borderColor(), flags.enabled ? control.borderColor() : control.disabledBorderColor());
+            // Selected choices and segments replace only the shared neutral outline.
+            const bool edged = flags.enabled && flags.selected && control.validation() == Presentation::None
+                && (control.tone() == Presentation::Auto || control.tone() == Presentation::Neutral)
+                && (control.family() == QLatin1String("segment") || control.family() == QLatin1String("choice"))
+                && control.borderColor() == source->colors()->outline();
+            QCOMPARE(entry.borderColor(), edged ? (control.family() == QLatin1String("choice")
+                        || source->scheme() == QLatin1String("dark") ? source->colors()->accentText() : source->colors()->outline())
+                : flags.enabled ? control.borderColor() : control.disabledBorderColor());
             QCOMPARE(entry.focusColor(), control.focusColor());
             const bool invalidField = control.family() == QLatin1String("field")
                 && control.validation() == Presentation::Invalid;
+            // An unowned choice focus reads against the page and the adjoining fill.
+            const bool sharedChoiceFocus = flags.enabled && control.family() == QLatin1String("choice")
+                && control.focusColor() == source->colors()->focus();
             const QColor expectedFocus = invalidField ? entry.borderColor()
+                : sharedChoiceFocus ? TokenSchema::contrastingText(control.focusColor(), flags.selected
+                    ? QList<QColor>{QColor(Qt::transparent), entry.choiceCenterColor()}
+                    : QList<QColor>{QColor(Qt::transparent), entry.choiceTrackColor(), entry.backgroundColor()}, backdrop, 3)
                 : rgbContrast(control.focusColor(), control.family() == QLatin1String("choice")
                     ? QColor(Qt::transparent) : entry.backgroundColor(), backdrop) >= 3 ? control.focusColor()
                     : control.family() == QLatin1String("choice") ? entry.borderColor() : foreground;
@@ -936,7 +1346,7 @@ void AppearanceTests::stateTableEquivalence()
             appearance.setInput({{QStringLiteral("scheme"), QLatin1String(scheme)},
                 {QStringLiteral("contrast"), QLatin1String(contrast)}});
             for (const auto *family : {"button", "tool", "field", "surface", "popup", "label",
-                     "delegate", "tab", "choice", "tooltip"}) {
+                     "delegate", "tab", "segment", "choice", "tooltip"}) {
                 ControlAppearance control;
                 control.setSource(&appearance);
                 control.setFamily(QLatin1String(family));
@@ -959,14 +1369,14 @@ void AppearanceTests::stateTableEquivalence()
                         control.setDisabledForegroundColor(QColor("#eeeeee"));
                         control.setBorderColor(QColor("#449955"));
                         control.setFocusColor(QColor("#5599cc"));
-                        verify(control);
+                        verify(control, true);
                         control.resetOverrides();
                         int colorIndex = 0;
 #define IA_STATE_OVERRIDE(type, name, upper, group, token) \
                         control.set##upper(QColor::fromHsv((colorIndex++ * 23) % 360, 120, 190).toRgb());
                         IA_CONTROL_COLOR_PROPERTIES(IA_STATE_OVERRIDE)
 #undef IA_STATE_OVERRIDE
-                        verify(control); // every explicit pair is retained, even when low contrast
+                        verify(control, true); // every explicit pair is retained, even when low contrast
                         control.resetOverrides();
                         verify(control);
                     }
@@ -993,14 +1403,14 @@ void AppearanceTests::neutralFocusBorder()
                     const auto fill = source.colors()->values().value(QLatin1String(role)).value<QColor>();
                     QVERIFY2(rgbContrast(focus, fill, backdrop) >= 3, role);
                 }
-                for (const auto *family : {"button", "tool", "field", "delegate", "tab"}) {
+                for (const auto *family : {"button", "tool", "field", "delegate", "tab", "segment"}) {
                     ControlAppearance control;
                     control.setSource(&source);
                     control.setFamily(QLatin1String(family));
                     ControlAppearance track;
                     track.setSource(&source);
-                    track.setFamily(QStringLiteral("tabBar"));
-                    const QColor familyBackdrop = control.family() == QLatin1String("tab")
+                    track.setFamily(QStringLiteral("segmentTrack"));
+                    const QColor familyBackdrop = control.family() == QLatin1String("segment")
                         ? opaqueOver(track.backgroundColor(), backdrop) : backdrop;
                     for (int i = Presentation::Rest; i < Presentation::Disabled; ++i) {
                         const auto entry = control.stateTable().colors(Presentation::State(i));
@@ -1392,11 +1802,11 @@ void AppearanceTests::stateSweepDoesNoFoundationWork()
         const QColor background = enabled && selected && active && hover && (!down || inset)
             ? facade->stateTable().colors(Presentation::SelectedHover).backgroundColor()
             : !enabled ? facade->disabledBackgroundColor()
-            : down && !inset ? facade->pressedBackgroundColor()
+            : down && !(inset && selected) ? facade->pressedBackgroundColor()
             : selected ? (active ? facade->selectedBackgroundColor() : facade->inactiveBackgroundColor())
             : hover ? facade->hoverBackgroundColor() : facade->backgroundColor();
         const QColor foreground = !enabled ? facade->disabledForegroundColor()
-            : down && !inset ? facade->foregroundColor()
+            : down && !(inset && selected) ? facade->foregroundColor()
             : selected ? (active ? facade->selectedForegroundColor() : facade->inactiveForegroundColor())
             : facade->foregroundColor();
         QCOMPARE(object->property("observed").value<QColor>(), background);
@@ -1407,7 +1817,7 @@ void AppearanceTests::stateSweepDoesNoFoundationWork()
                 : (hover ? Presentation::InactiveHover : Presentation::Inactive))
             : hover ? Presentation::Hover : Presentation::Rest;
         const auto choiceColors = choiceFacade->stateTable().colors(choiceState);
-        const QColor choiceForeground = selected ? choiceColors.choiceMarkColor() : choiceColors.foregroundColor();
+        const QColor choiceForeground = selected ? choiceColors.choiceMarkColor() : choiceColors.thumbColor();
         QCOMPARE(object->property("observedChoice").value<QColor>(), QColor(Qt::transparent));
         QCOMPARE(object->property("choiceForeground").value<QColor>(), choiceForeground);
         QCOMPARE(object->property("choiceCenter").value<QColor>(), selected
@@ -1434,6 +1844,7 @@ void AppearanceTests::familyDescriptorContract()
         {"field", "content", 100, true}, {"surface", "content", 0, false},
         {"popup", "popup", 0, false}, {"label", "transparent", 0, false},
         {"delegate", "transparent", 120, true}, {"tab", "transparent", 120, true},
+        {"segment", "transparent", 120, true}, {"colorWell", "control", 100, true},
         {"choice", "transparent", 100, true}, {"tooltip", "tooltipBackground", 0, false}};
     Appearance appearance;
     for (const auto *scheme : {"light", "dark"}) {
@@ -1464,7 +1875,7 @@ void AppearanceTests::familyDescriptorContract()
                 QCOMPARE(control.verticalPadding(), popup ? 11.0 : 7.0);
                 QCOMPARE(control.spacing(), 13.0);
                 QCOMPARE(control.fontPixelSize(), tooltip ? 10.0 : 14.0);
-                QCOMPARE(control.fontWeight(), 450);
+                QCOMPARE(control.fontWeight(), control.family() == QLatin1String("button") ? 550 : 450);
                 const qreal target = family.interactive && qstrcmp(density, "touch") == 0 ? 200 : 0;
                 QCOMPARE(control.minimumHeight(), std::max({family.height, target,
                     std::ceil(QFontMetricsF(control.resolvedFont()).height()) + 2 * control.verticalPadding()}));
@@ -1489,16 +1900,19 @@ void AppearanceTests::familyDescriptorContract()
                         QCOMPARE(control.backgroundColor(), color(background));
                         QCOMPARE(control.foregroundColor(), color(foreground));
                         QColor backdrop = opaqueOver(appearance.colors()->content(), opaqueOver(appearance.colors()->canvas(), QColor(Qt::white)));
-                        const bool tab = control.family() == QLatin1String("tab");
+                        const bool tab = control.family() == QLatin1String("segment");
                         ControlAppearance track;
                         if (tab) {
                             track.setSource(&appearance);
-                            track.setFamily(QStringLiteral("tabBar"));
+                            track.setFamily(QStringLiteral("segmentTrack"));
                             backdrop = opaqueOver(track.backgroundColor(), backdrop);
                         }
-                        const QColor segmentSeed = color(qstrcmp(scheme, "dark") == 0
-                            ? QStringLiteral("controlHover") : QStringLiteral("content"));
-                        const QColor selectedSeed = tab && !colored ? segmentSeed
+                        const bool page = control.family() == QLatin1String("tab");
+                        const bool row = control.family() == QLatin1String("delegate") && !colored;
+                        const QColor segmentSeed = color(page ? QStringLiteral("transparent")
+                            : appearance.scheme() == QLatin1String("dark") ? QStringLiteral("controlHover") : QStringLiteral("content"));
+                        const QColor selectedSeed = row ? mixed(backdrop, appearance.colors()->accent(), SelectionTint)
+                            : (tab || page) && !colored ? segmentSeed
                             : color(colored && !label ? semantic + QStringLiteral("Pressed") : QStringLiteral("selection"));
                         const QColor expectedHover = family.interactive
                             ? stateFeedback(color(background), color(foreground), appearance.motion()->hoverBlend(), backdrop, 5,
@@ -1507,7 +1921,7 @@ void AppearanceTests::familyDescriptorContract()
                         QCOMPARE(control.hoverBackgroundColor(), expectedHover);
                         QCOMPARE(control.pressedBackgroundColor(), family.interactive
                             ? stateFeedback(color(background), color(foreground), appearance.motion()->pressedBlend(), backdrop, 5) : color(pressed));
-                        const bool selectable = family.interactive && control.family() != QLatin1String("field");
+                        const bool selectable = family.interactive && !page && control.family() != QLatin1String("field");
                         const bool choice = control.family() == QLatin1String("choice");
                         const QColor choiceSeed = TokenSchema::contrastingText(appearance.colors()->accent(), {QColor(Qt::white)}, backdrop, 7);
                         QCOMPARE(control.selectedBackgroundColor(), choice
@@ -1516,14 +1930,18 @@ void AppearanceTests::familyDescriptorContract()
                             ? stateFeedback(selectedSeed, control.selectedForegroundColor(), appearance.motion()->pressedBlend(), backdrop, 5,
                                 {color(background), expectedHover}, true) : selectedSeed);
                         QCOMPARE(control.inactiveBackgroundColor(), choice ? choiceSeed
-                            : tab && !colored ? segmentSeed
+                            : row ? mixed(backdrop, appearance.colors()->accent(), SelectionTint / 2)
+                            : (tab || page) && !colored ? segmentSeed
                             : color(colored && !label ? semantic + QStringLiteral("Surface") : QStringLiteral("inactiveSelection")));
                         QCOMPARE(control.selectedForegroundColor(), choice ? QColor(Qt::white)
-                            : color(colored && !label ? foreground : QStringLiteral("text")));
+                            : row ? TokenSchema::contrastingText(appearance.colors()->accent(),
+                                {selectedSeed, control.inactiveBackgroundColor()}, backdrop, 7)
+                            : color(colored && !label ? foreground : page ? QStringLiteral("accentText") : QStringLiteral("text")));
                         QCOMPARE(control.inactiveForegroundColor(), control.selectedForegroundColor());
                         const QString border = validation == Presentation::Invalid ? QStringLiteral("errorText")
                             : validation == Presentation::Warning ? QStringLiteral("warningText")
-                            : colored && !label ? semantic + QStringLiteral("Outline") : QStringLiteral("outline");
+                            : colored && !label ? semantic + QStringLiteral("Outline")
+                            : popup ? QStringLiteral("separator") : QStringLiteral("outline");
                         QCOMPARE(control.borderColor(), color(border));
                         QCOMPARE(control.disabledBorderColor(), color(validation == Presentation::None ? QStringLiteral("outline") : border));
                         QCOMPARE(control.disabledBackgroundColor(), color(background).alpha() == 0
@@ -1640,7 +2058,7 @@ void AppearanceTests::preciseAtomicCallbacks()
         QCOMPARE(appearance.colors()->content(), QColor("#27292d"));
         QCOMPARE(appearance.colors()->accent(), QColor("#8657b8"));
         QCOMPARE(appearance.metrics()->controlRadius(), 10.0);
-        QCOMPARE(appearance.typography()->controlSize(), 26.0);
+        QCOMPARE(appearance.typography()->controlSize(), 28.0);
         QCOMPARE(appearance.motion()->feedbackDuration(), 0);
         QCOMPARE(appearance.diagnostics(), appearance.snapshot().diagnostics);
     };
@@ -1649,8 +2067,8 @@ void AppearanceTests::preciseAtomicCallbacks()
         QCOMPARE(facade.backgroundColor(), appearance.colors()->primarySurface());
         QCOMPARE(facade.foregroundColor(), appearance.colors()->primaryText());
         QCOMPARE(facade.borderColor(), appearance.colors()->primaryOutline());
-        QCOMPARE(facade.fontPixelSize(), 26.0);
-        QCOMPARE(facade.resolvedFont().pixelSize(), 26);
+        QCOMPARE(facade.fontPixelSize(), 28.0);
+        QCOMPARE(facade.resolvedFont().pixelSize(), 28);
         QCOMPARE(facade.controlRadius(), 10.0);
         QVERIFY(facade.minimumHeight() >= std::ceil(QFontMetricsF(facade.resolvedFont()).height()) + 2 * facade.verticalPadding());
     };
@@ -1885,7 +2303,8 @@ void AppearanceTests::mixedFacadeWorkDoesNotScale()
         for (const auto operation : operations)
             metricsCounts.append(work.count(operation));
         for (const auto &facade : facades)
-            QCOMPARE(facade->controlRadius(), 9.0);
+            QCOMPARE(facade->controlRadius(), facade->family() == QLatin1String("choice")
+                ? appearance.metrics()->choiceCenterRadius() : 9.0);
         for (int i = 0; i < accentCounts.size(); ++i) {
             qInfo().nospace() << "G1 N=" << count << " operation=" << AppearanceTrace::workName(operations[i])
                              << " accent=" << accentCounts[i] << " metrics=" << metricsCounts[i];
@@ -2052,14 +2471,14 @@ void AppearanceTests::headingTypographyRoles()
     // Equal-valued ordinary overrides also own the corresponding title role.
     control.setFontPixelSize(control.fontPixelSize());
     control.setFontWeight(control.fontWeight());
-    QCOMPARE(control.headingPixelSize(), 13.0);
-    QCOMPARE(control.headingWeight(), 400);
+    QCOMPARE(control.headingPixelSize(), 14.0);
+    QCOMPARE(control.headingWeight(), 550);
     QCOMPARE(size.count(), 1);
     QCOMPARE(weight.count(), 1);
     appearance.setInput(tokenInput(QStringLiteral("typography"), {
         {QStringLiteral("headingSize"), 24}, {QStringLiteral("emphasisWeight"), 700}}));
-    QCOMPARE(control.headingPixelSize(), 13.0);
-    QCOMPARE(control.headingWeight(), 400);
+    QCOMPARE(control.headingPixelSize(), 14.0);
+    QCOMPARE(control.headingWeight(), 550);
     QCOMPARE(size.count(), 1);
     QCOMPARE(weight.count(), 1);
     control.resetOverrides();
@@ -2171,8 +2590,8 @@ void AppearanceTests::reentrantNotifications()
     QSignalSpy globalSize(appearance.typography(), &TypographyTokens::controlSizeChanged);
     QSignalSpy aggregate(&late, &ControlAppearance::resolvedChanged);
     appearance.setInput({{QStringLiteral("fontScale"), 2}});
-    QCOMPARE(late.fontPixelSize(), 26.0);
-    QCOMPARE(later.resolvedFont().pixelSize(), 26);
+    QCOMPARE(late.fontPixelSize(), 28.0);
+    QCOMPARE(later.resolvedFont().pixelSize(), 28);
     QCOMPARE(late.fillColor(), QColor("#8657b8"));
     QCOMPARE(lateFont.count(), 1);
     QCOMPARE(laterFont.count(), 1);
@@ -2187,8 +2606,8 @@ void AppearanceTests::reentrantNotifications()
         appearance.setInput(next);
     });
     appearance.setInput({{QStringLiteral("fontScale"), 1.5}});
-    QCOMPARE(late.resolvedFont().pixelSize(), 20);
-    QCOMPARE(later.fontPixelSize(), 19.5);
+    QCOMPARE(late.resolvedFont().pixelSize(), 21);
+    QCOMPARE(later.fontPixelSize(), 21.0);
     QCOMPARE(late.fillColor(), QColor("#20845f"));
     disconnect(localObserver);
 }
@@ -2842,10 +3261,10 @@ void AppearanceTests::defaultsAndSchemaCompleteness()
     QCOMPARE(appearance.colors()->text(), QColor("#25282D"));
     QCOMPARE(appearance.colors()->accent(), QColor("#5C9CF5"));
     verifyPaletteSeparation(appearance.colors()->values(), QStringLiteral("default"));
-    QCOMPARE(appearance.metrics()->controlHeight(), 30.0);
-    QCOMPARE(appearance.metrics()->toolHeight(), 28.0);
-    QCOMPARE(appearance.metrics()->controlRadius(), 4.0);
-    QCOMPARE(appearance.typography()->controlSize(), 13.0);
+    QCOMPARE(appearance.metrics()->controlHeight(), 32.0);
+    QCOMPARE(appearance.metrics()->toolHeight(), 32.0);
+    QCOMPARE(appearance.metrics()->controlRadius(), 7.0);
+    QCOMPARE(appearance.typography()->controlSize(), 14.0);
     QCOMPARE(appearance.typography()->family(), QGuiApplication::font().family());
     QCOMPARE(appearance.motion()->feedbackDuration(), 120);
     QCOMPARE(appearance.motion()->popupDuration(), 150);
@@ -2936,9 +3355,9 @@ void AppearanceTests::pressInsetTokens()
         for (const auto *density : {"compact", "touch"}) {
             appearance.setInput({{QStringLiteral("scheme"), QString::fromLatin1(scheme)},
                                  {QStringLiteral("density"), QString::fromLatin1(density)}});
-            QCOMPARE(appearance.metrics()->pressInsetDepth(), 8.0);
+            QCOMPARE(appearance.metrics()->pressInsetDepth(), 3.0);
             QCOMPARE(appearance.metrics()->pressContentShift(), 1.0);
-            QCOMPARE(appearance.motion()->pressInsetOpacity(), 0.28);
+            QCOMPARE(appearance.motion()->pressInsetOpacity(), 0.16);
         }
     }
 
@@ -2950,9 +3369,9 @@ void AppearanceTests::pressInsetTokens()
         TokenGroup *output;
     };
     const QList<Token> tokens{
-        {QStringLiteral("metrics"), QStringLiteral("pressInsetDepth"), 8, 64, appearance.metrics()},
+        {QStringLiteral("metrics"), QStringLiteral("pressInsetDepth"), 3, 64, appearance.metrics()},
         {QStringLiteral("metrics"), QStringLiteral("pressContentShift"), 1, 8, appearance.metrics()},
-        {QStringLiteral("motion"), QStringLiteral("pressInsetOpacity"), 0.28, 1, appearance.motion()}};
+        {QStringLiteral("motion"), QStringLiteral("pressInsetOpacity"), 0.16, 1, appearance.motion()}};
     const auto schema = TokenSchema::definitions();
     for (const auto &token : tokens) {
         const auto spec = schema.value(token.group).toMap().value(token.name).toMap();
@@ -2995,8 +3414,8 @@ void AppearanceTests::partialInputReplacesSnapshot()
     appearance.setInput(tokenInput(QStringLiteral("metrics"), {{QStringLiteral("spacingS"), 11}}));
     QCOMPARE(appearance.scheme(), QStringLiteral("light"));
     QCOMPARE(appearance.colors()->accent(), QColor("#5C9CF5"));
-    QCOMPARE(appearance.metrics()->controlRadius(), 4.0);
-    QCOMPARE(appearance.typography()->controlSize(), 13.0);
+    QCOMPARE(appearance.metrics()->controlRadius(), 7.0);
+    QCOMPARE(appearance.typography()->controlSize(), 14.0);
     QCOMPARE(appearance.metrics()->spacingS(), 11.0);
     appearance.setInput({});
     QCOMPARE(appearance.metrics()->spacingS(), 8.0);
@@ -3529,11 +3948,11 @@ void AppearanceTests::reducedMotionAndDensity()
     QCOMPARE(appearance.metrics()->toolHeight(), 44.0);
     QCOMPARE(appearance.metrics()->rowHeight(), 44.0);
     QCOMPARE(appearance.metrics()->targetSize(), 44.0);
-    QCOMPARE(appearance.typography()->controlSize(), 26.0);
+    QCOMPARE(appearance.typography()->controlSize(), 28.0);
     QCOMPARE(appearance.typography()->headingSize(), 32.0);
     appearance.setInput({});
-    QCOMPARE(appearance.typography()->controlSize(), 13.0);
-    QCOMPARE(appearance.metrics()->controlHeight(), 30.0);
+    QCOMPARE(appearance.typography()->controlSize(), 14.0);
+    QCOMPARE(appearance.metrics()->controlHeight(), 32.0);
     QCOMPARE(appearance.motion()->feedbackDuration(), 120);
 }
 
@@ -3550,7 +3969,7 @@ void AppearanceTests::atomicNotifications()
         QCOMPARE(appearance.scheme(), QStringLiteral("dark"));
         QCOMPARE(appearance.colors()->canvas(), QColor("#202124"));
         QCOMPARE(appearance.metrics()->controlRadius(), 11.0);
-        QCOMPARE(appearance.typography()->controlSize(), 26.0);
+        QCOMPARE(appearance.typography()->controlSize(), 28.0);
         QCOMPARE(appearance.motion()->feedbackDuration(), 0);
     };
     connect(&appearance, &Appearance::resolvedChanged, this, observe);
@@ -3584,7 +4003,7 @@ void AppearanceTests::engineLocalSingletons()
     QCOMPARE(b->scheme(), QStringLiteral("light"));
     QCOMPARE(b->colors()->canvas(), QColor("#F4F5F7"));
     b->setInput(tokenInput(QStringLiteral("metrics"), {{QStringLiteral("controlRadius"), 12}}));
-    QCOMPARE(a->metrics()->controlRadius(), 4.0);
+    QCOMPARE(a->metrics()->controlRadius(), 7.0);
     QCOMPARE(b->metrics()->controlRadius(), 12.0);
 }
 
@@ -3661,7 +4080,7 @@ void AppearanceTests::localDefaultsAndFamilies()
     for (const auto &scheme : {QStringLiteral("light"), QStringLiteral("dark")}) {
         appearance.setInput({{QStringLiteral("scheme"), scheme}});
         control.setSource(&appearance);
-        for (const auto *family : {"button", "tool", "field", "surface", "popup", "label", "delegate", "tab", "choice", "tooltip"}) {
+        for (const auto *family : {"button", "tool", "field", "surface", "popup", "label", "delegate", "tab", "segment", "choice", "tooltip"}) {
             control.setFamily(QString::fromLatin1(family));
             QVERIFY(control.backgroundColor().isValid());
             QVERIFY(control.foregroundColor().isValid());
@@ -3696,14 +4115,14 @@ void AppearanceTests::localOverridesAndLiveReset()
     appearance.setInput({{QStringLiteral("scheme"), QStringLiteral("dark")}, {QStringLiteral("fontScale"), 2},
                          {QStringLiteral("tokens"), QVariantMap{
                              {QStringLiteral("metrics"), QVariantMap{{QStringLiteral("controlRadius"), 12}}},
-                             {QStringLiteral("typography"), QVariantMap{{QStringLiteral("controlWeight"), 600}}}}}});
+                             {QStringLiteral("typography"), QVariantMap{{QStringLiteral("actionWeight"), 600}}}}}});
     QCOMPARE(customized.backgroundColor(), initialBackground);
     QCOMPARE(customized.controlRadius(), initialRadius);
-    QCOMPARE(customized.fontPixelSize(), 13.0);
-    QCOMPARE(customized.fontWeight(), 400);
+    QCOMPARE(customized.fontPixelSize(), 14.0);
+    QCOMPARE(customized.fontWeight(), 550);
     QCOMPARE(sibling.backgroundColor(), QColor("#35373B"));
     QCOMPARE(sibling.controlRadius(), 12.0);
-    QCOMPARE(sibling.fontPixelSize(), 26.0);
+    QCOMPARE(sibling.fontPixelSize(), 28.0);
     QCOMPARE(sibling.fontWeight(), 600);
     QCOMPARE(customized.disabledForegroundColor(), appearance.colors()->disabledText());
     customized.resetBackgroundColor();
@@ -3716,7 +4135,7 @@ void AppearanceTests::localOverridesAndLiveReset()
     QCOMPARE(appearance.scheme(), QStringLiteral("dark"));
     appearance.setInput({});
     QCOMPARE(customized.backgroundColor(), QColor("#F0F2F4"));
-    QCOMPARE(customized.controlRadius(), 4.0);
+    QCOMPARE(customized.controlRadius(), 7.0);
 }
 
 void AppearanceTests::allLocalPropertiesAreResettable()
@@ -3842,9 +4261,9 @@ void AppearanceTests::fontsAndMinimumHeight()
     QCOMPARE(control.resolvedFont().pixelSize(), 26);
     QVERIFY(control.minimumHeight() >= 44);
     control.resetOverrides();
-    QCOMPARE(control.fontPixelSize(), 26.0);
+    QCOMPARE(control.fontPixelSize(), 28.0);
     QCOMPARE(control.fontFamily(), appearance.typography()->family());
-    QCOMPARE(control.fontWeight(), appearance.typography()->controlWeight());
+    QCOMPARE(control.fontWeight(), appearance.typography()->actionWeight());
     QVERIFY(control.minimumHeight() >= std::ceil(QFontMetricsF(control.resolvedFont()).height()) + 2 * control.verticalPadding());
     appearance.setInput({{QStringLiteral("fontScale"), 3}, {QStringLiteral("tokens"), QVariantMap{
         {QStringLiteral("typography"), QVariantMap{{QStringLiteral("controlSize"), 128}}}}}});
@@ -4592,7 +5011,7 @@ void AppearanceTests::sourceLifetimeAndReplacement()
     QCOMPARE(control.backgroundColor(), QColor("#F0F2F4"));
     QCOMPARE(control.controlRadius(), 9.0);
     control.resetControlRadius();
-    QCOMPARE(control.controlRadius(), 4.0);
+    QCOMPARE(control.controlRadius(), 7.0);
 }
 
 void AppearanceTests::localAtomicNotification()
@@ -4605,8 +5024,8 @@ void AppearanceTests::localAtomicNotification()
         QCOMPARE(control.backgroundColor(), appearance.colors()->control());
         QCOMPARE(control.foregroundColor(), appearance.colors()->text());
         QCOMPARE(control.controlRadius(), 10.0);
-        QCOMPARE(control.fontPixelSize(), 26.0);
-        QCOMPARE(control.resolvedFont().pixelSize(), 26);
+        QCOMPARE(control.fontPixelSize(), 28.0);
+        QCOMPARE(control.resolvedFont().pixelSize(), 28);
         QVERIFY(control.minimumHeight() >= QFontMetricsF(control.resolvedFont()).height() + 2 * control.verticalPadding());
     });
     appearance.setInput({{QStringLiteral("scheme"), QStringLiteral("dark")}, {QStringLiteral("fontScale"), 2},

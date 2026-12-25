@@ -22,12 +22,22 @@ T.TabBar {
     spacing: IA.Appearance.metrics.spacingXS
     font: appearance.resolvedFont
     contentItem: IA.SegmentGroup {
-        id: segments
         resolvedAppearance: appearance
         mirrored: control.mirrored
         model: control.contentModel
         currentIndex: control.currentIndex
         spacing: control.spacing
     }
-    background: segments.createBackground(control)
+    background: IA.ControlBackground {
+        resolvedAppearance: appearance
+        outlined: false
+        // One baseline shared by every page; the current underline covers it.
+        IA.Separator {
+            objectName: "iaTabBaseline"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            color: control.borderColor
+        }
+    }
 }

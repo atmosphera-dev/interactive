@@ -125,39 +125,53 @@ constexpr ControlColorMapping neutralRoles(ColorRole background,
         ColorRole::selection, ColorRole::text, ColorRole::outline, ColorRole::outline, ColorRole::focus};
 }
 
+constexpr ControlColorMapping withBorder(ControlColorMapping mapping, ColorRole border)
+{
+    mapping[size_t(ControlColor::borderColor)] = border;
+    return mapping;
+}
+
 constexpr std::array<FamilyDescriptor, ControlFamilyCount> Families{{
     {"button", neutralRoles(ColorRole::control), &MetricRecord::controlHeight, &MetricRecord::controlRadius,
-        &MetricRecord::horizontalPadding, &MetricRecord::verticalPadding, &TypographyRecord::controlSize, true, false},
+        &MetricRecord::horizontalPadding, &MetricRecord::verticalPadding, &TypographyRecord::controlSize, true, false, false, true,
+        &TypographyRecord::headingSize, &TypographyRecord::actionWeight},
     {"tool", neutralRoles(ColorRole::transparent), &MetricRecord::toolHeight, &MetricRecord::controlRadius,
         &MetricRecord::horizontalPadding, &MetricRecord::verticalPadding, &TypographyRecord::controlSize, true, false},
     {"field", neutralRoles(ColorRole::content), &MetricRecord::controlHeight, &MetricRecord::controlRadius,
         &MetricRecord::horizontalPadding, &MetricRecord::verticalPadding, &TypographyRecord::controlSize, true, false},
     {"surface", neutralRoles(ColorRole::content), nullptr, &MetricRecord::controlRadius,
         &MetricRecord::horizontalPadding, &MetricRecord::verticalPadding, &TypographyRecord::controlSize, false, false},
-    {"popup", neutralRoles(ColorRole::popup), nullptr, &MetricRecord::popupRadius,
-        &MetricRecord::popupPadding, &MetricRecord::popupPadding, &TypographyRecord::controlSize, false, false},
+    {"popup", withBorder(neutralRoles(ColorRole::popup), ColorRole::separator), nullptr, &MetricRecord::popupRadius,
+        &MetricRecord::popupPadding, &MetricRecord::popupPadding, &TypographyRecord::controlSize, false, false, false, true,
+        &TypographyRecord::titleSize},
     {"label", neutralRoles(ColorRole::transparent), nullptr, &MetricRecord::controlRadius,
         &MetricRecord::horizontalPadding, &MetricRecord::verticalPadding, &TypographyRecord::controlSize, false, true},
     {"delegate", neutralRoles(ColorRole::transparent), &MetricRecord::rowHeight, &MetricRecord::controlRadius,
         &MetricRecord::horizontalPadding, &MetricRecord::verticalPadding, &TypographyRecord::controlSize, true, false},
     {"tab", neutralRoles(ColorRole::transparent), &MetricRecord::rowHeight, &MetricRecord::controlRadius,
         &MetricRecord::horizontalPadding, &MetricRecord::verticalPadding, &TypographyRecord::controlSize, true, false},
-    {"choice", neutralRoles(ColorRole::transparent), &MetricRecord::controlHeight, &MetricRecord::controlRadius,
+    {"choice", neutralRoles(ColorRole::transparent), &MetricRecord::controlHeight, &MetricRecord::choiceCenterRadius,
         &MetricRecord::verticalPadding, &MetricRecord::verticalPadding, &TypographyRecord::controlSize, true, false},
     {"tooltip", neutralRoles(ColorRole::tooltipBackground, ColorRole::tooltipBackground,
         ColorRole::tooltipBackground, ColorRole::tooltipText), nullptr, &MetricRecord::controlRadius,
         &MetricRecord::horizontalPadding, &MetricRecord::verticalPadding, &TypographyRecord::supportingSize, false, false},
     {"menuItem", neutralRoles(ColorRole::transparent), &MetricRecord::rowHeight, &MetricRecord::controlRadius,
         &MetricRecord::horizontalPadding, &MetricRecord::verticalPadding, &TypographyRecord::controlSize, true, false, true},
-    {"tabBar", neutralRoles(ColorRole::control), nullptr, &MetricRecord::controlRadius,
-        &MetricRecord::spacingXS, &MetricRecord::spacingXS, &TypographyRecord::controlSize, false, false},
-    {"slider", neutralRoles(ColorRole::control), &MetricRecord::controlHeight, &MetricRecord::controlRadius,
+    {"tabBar", withBorder(neutralRoles(ColorRole::transparent), ColorRole::separator), nullptr, &MetricRecord::controlRadius,
+        nullptr, nullptr, &TypographyRecord::controlSize, false, false},
+    {"slider", withBorder(neutralRoles(ColorRole::content), ColorRole::accentText), &MetricRecord::controlHeight, &MetricRecord::controlRadius,
         &MetricRecord::horizontalPadding, &MetricRecord::verticalPadding, &TypographyRecord::controlSize, true, false},
     {"progress", neutralRoles(ColorRole::controlPressed, ColorRole::controlPressed, ColorRole::controlPressed), nullptr, &MetricRecord::controlRadius,
         &MetricRecord::horizontalPadding, &MetricRecord::verticalPadding, &TypographyRecord::controlSize, false, false},
     {"scrollBar", neutralRoles(ColorRole::transparent, ColorRole::transparent, ColorRole::transparent, ColorRole::controlPressed),
         nullptr, &MetricRecord::controlRadius, &MetricRecord::horizontalPadding, &MetricRecord::verticalPadding,
-        &TypographyRecord::controlSize, false, false, false, false}
+        &TypographyRecord::controlSize, false, false, false, false},
+    {"segment", neutralRoles(ColorRole::transparent), &MetricRecord::rowHeight, &MetricRecord::controlRadius,
+        &MetricRecord::horizontalPadding, &MetricRecord::verticalPadding, &TypographyRecord::controlSize, true, false},
+    {"segmentTrack", neutralRoles(ColorRole::control), nullptr, &MetricRecord::controlRadius,
+        &MetricRecord::spacingXS, &MetricRecord::spacingXS, &TypographyRecord::controlSize, false, false},
+    {"colorWell", neutralRoles(ColorRole::control), &MetricRecord::controlHeight, &MetricRecord::controlRadius,
+        &MetricRecord::horizontalPadding, &MetricRecord::verticalPadding, &TypographyRecord::controlSize, true, false}
 }};
 }
 
@@ -199,7 +213,7 @@ ControlColorMapping controlColorMapping(ControlFamily family, Presentation::Tone
 {
     // Finite selectors only: the finished colors already belong to the palette.
     static const auto mappings = [] {
-        std::array<std::array<ControlColorMapping, 4>, ControlFamilyCount> all{};
+        std::array<std::array<ControlColorMapping, ToneCount>, ControlFamilyCount> all{};
         for (size_t f = 0; f < all.size(); ++f) {
             const auto &descriptor = Families[f];
             const auto &neutral = descriptor.colors;
@@ -229,16 +243,25 @@ ControlColorMapping controlColorMapping(ControlFamily family, Presentation::Tone
                 }
                 all[f][t + 1] = colored;
             }
+            auto quiet = neutral;
+            quiet[size_t(ControlColor::foregroundColor)] = ColorRole::errorText;
+            all[f][toneIndex(Presentation::QuietDestructive)] = quiet;
         }
         return all;
     }();
-    const size_t t = tone == Presentation::Primary ? 1 : tone == Presentation::Destructive ? 2
-        : tone == Presentation::Caution ? 3 : 0;
+    const size_t t = toneIndex(tone);
     auto mapping = mappings[size_t(family)][t];
-    if ((family == ControlFamily::Tab || family == ControlFamily::TabBar) && t == 0) {
+    if ((family == ControlFamily::Segment || family == ControlFamily::SegmentTrack) && t == 0) {
         const auto segment = dark ? ColorRole::controlHover : ColorRole::content;
         mapping[size_t(ControlColor::selectedBackgroundColor)] = segment;
         mapping[size_t(ControlColor::inactiveBackgroundColor)] = segment;
+    }
+    if (family == ControlFamily::Tab && t == 0) {
+        // The current page is underlined on its baseline, never filled.
+        mapping[size_t(ControlColor::selectedBackgroundColor)] = ColorRole::transparent;
+        mapping[size_t(ControlColor::inactiveBackgroundColor)] = ColorRole::transparent;
+        mapping[size_t(ControlColor::selectedForegroundColor)] = ColorRole::accentText;
+        mapping[size_t(ControlColor::inactiveForegroundColor)] = ColorRole::accentText;
     }
     if (family == ControlFamily::MenuItem || family == ControlFamily::Choice) {
         mapping[size_t(ControlColor::selectedBackgroundColor)] = ColorRole::accent;
@@ -247,7 +270,8 @@ ControlColorMapping controlColorMapping(ControlFamily family, Presentation::Tone
         mapping[size_t(ControlColor::inactiveForegroundColor)] = ColorRole::onAccent;
     }
     if (validation != Presentation::None) {
-        const auto role = validation == Presentation::Invalid ? ColorRole::errorText : ColorRole::warningText;
+        const auto role = validation == Presentation::Invalid ? ColorRole::errorText
+            : validation == Presentation::Warning ? ColorRole::warningText : ColorRole::successText;
         mapping[size_t(ControlColor::borderColor)] = role;
         mapping[size_t(ControlColor::disabledBorderColor)] = role;
     }
@@ -315,9 +339,8 @@ std::shared_ptr<const ControlFindings> PaletteState::controlFindings(const Contr
 std::shared_ptr<const StateTableData> PaletteState::stateTable(ControlFamily family,
     Presentation::Tone tone, Presentation::Validation validation) const
 {
-    const size_t t = tone == Presentation::Primary ? 1 : tone == Presentation::Destructive ? 2
-        : tone == Presentation::Caution ? 3 : 0;
-    auto &table = m_stateTables[(size_t(family) * 4 + t) * 3 + size_t(validation)];
+    const size_t t = toneIndex(tone);
+    auto &table = m_stateTables[(size_t(family) * ToneCount + t) * ValidationCount + size_t(validation)];
     if (!table) {
         AppearanceTrace::work(AppearanceWork::StateTableBuild);
         const auto mapping = controlColorMapping(family, tone, validation, dark);
@@ -353,8 +376,31 @@ std::shared_ptr<const StateTableData> PaletteState::stateTable(ControlFamily fam
                     recipe.owned.set(i);
         }
         StateTableSharedColors sharedColors;
-        if (family == ControlFamily::TabBar)
-            sharedColors[size_t(StateTableColor::TabCanvas)] = color(ColorRole::canvas);
+        if (family == ControlFamily::Delegate && t == 0 && target < 7) {
+            // Only a list row gets a tint. The palette's selection bands and
+            // every other family keep their own finished colors.
+            const QColor accent = ColorMath::composite(recipe.accent, backdrop);
+            const QColor active = ColorMath::blend(backdrop, accent, SelectionTint);
+            const QColor inactive = ColorMath::blend(backdrop, accent, SelectionTint / 2);
+            sharedColors[size_t(StateTableColor::RowSelection)] = active;
+            sharedColors[size_t(StateTableColor::RowInactive)] = inactive;
+            sharedColors[size_t(StateTableColor::RowText)] =
+                ColorMath::contrastingText(accent, {active, inactive}, backdrop, labelTarget);
+        }
+        if (family == ControlFamily::SegmentTrack)
+            sharedColors[size_t(StateTableColor::TrackCanvas)] = color(ColorRole::canvas);
+        // Only a neutral action has a raised face. High contrast stays flat.
+        if ((family == ControlFamily::Button || family == ControlFamily::ColorWell) && target < 7
+            && (t == 0 || tone == Presentation::QuietDestructive))
+            sharedColors[size_t(StateTableColor::FaceHighlight)] = ColorMath::raisedFace(
+                values.value(ControlColor::backgroundColor), backdrop);
+        // Semantic tones and validation keep their own outline while selected.
+        if (t == 0 && validation == Presentation::None
+            && (family == ControlFamily::Segment || family == ControlFamily::Choice))
+            sharedColors[size_t(StateTableColor::SelectedEdge)] = color(
+                dark || family == ControlFamily::Choice ? ColorRole::accentText : ColorRole::outline);
+        if (family == ControlFamily::Choice)
+            sharedColors[size_t(StateTableColor::ChoiceThumb)] = color(ColorRole::secondaryText);
         if (family == ControlFamily::MenuItem) {
             sharedColors[size_t(StateTableColor::MenuPopup)] = ColorMath::composite(color(ColorRole::popup), backdrop);
             values.set(ControlColor::borderColor,
@@ -379,10 +425,10 @@ std::shared_ptr<const StateTableData> PaletteState::stateTable(ControlFamily fam
             sharedColors[size_t(StateTableColor::ScrollHover)] = color(ColorRole::outline);
             sharedColors[size_t(StateTableColor::ScrollPressed)] = color(ColorRole::secondaryText);
         }
-        // Transparent tabs are painted on their group's track, not content.
+        // Transparent segments are painted on their group's track, not content.
         // The group table finalizes that shared neutral surface only once.
-        const QColor stateBackdrop = family == ControlFamily::Tab
-            ? ColorMath::composite(stateTable(ControlFamily::TabBar, Presentation::Neutral,
+        const QColor stateBackdrop = family == ControlFamily::Segment
+            ? ColorMath::composite(stateTable(ControlFamily::SegmentTrack, Presentation::Neutral,
                 Presentation::None)->values.value(ControlColor::backgroundColor), backdrop) : backdrop;
         // A position/extent thumb is not text. Do not apply text readability
         // diagnostics to its deliberately quiet neutral role.
@@ -467,7 +513,8 @@ std::shared_ptr<const PaletteState> PaletteState::calculate(const ResolvedAppear
         state->pairs.append(std::move(pair));
     };
     for (size_t f = 0; f < ControlFamilyCount; ++f) {
-        for (const auto tone : {Presentation::Neutral, Presentation::Primary, Presentation::Destructive, Presentation::Caution}) {
+        for (const auto tone : {Presentation::Neutral, Presentation::Primary, Presentation::Destructive, Presentation::Caution,
+                 Presentation::QuietDestructive}) {
             const auto roles = controlColorMapping(ControlFamily(f), tone, Presentation::None, state->dark);
             for (const auto surface : {ControlColor::backgroundColor, ControlColor::hoverBackgroundColor,
                      ControlColor::pressedBackgroundColor})

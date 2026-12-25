@@ -118,8 +118,16 @@ T.MenuItem {
             leftPadding: control.mirrored ? 0 : control.spacing
             rightPadding: control.mirrored ? control.spacing : 0
             text: control.shortcutText
-            font: control.font
-            color: surface.foregroundColor
+            font.family: control.font.family
+            font.weight: control.font.weight
+            // Supporting text follows a local or scaled label size.
+            font.pixelSize: Math.max(1, Math.round(control.font.pixelSize
+                * IA.Appearance.typography.supportingSize / IA.Appearance.typography.controlSize))
+            // Quiet beside a library label; a caller's own label color applies to both.
+            readonly property bool quiet: control.enabled && !control.highlighted && !control.down
+                && (Qt.colorEqual(surface.foregroundColor, IA.Appearance.colors.text)
+                    || Qt.colorEqual(surface.foregroundColor, IA.Appearance.colors.errorText))
+            color: quiet ? IA.Appearance.colors.secondaryText : surface.foregroundColor
             textFormat: Text.PlainText
             elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
@@ -157,6 +165,5 @@ T.MenuItem {
         active: control.Window.active
         focused: control.visualFocus
         outlined: false
-        border.width: focused ? colors.focusedBorderWidth : colors.borderWidth
     }
 }

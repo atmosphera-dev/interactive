@@ -6,6 +6,8 @@ ListView {
     id: root
     required property ControlAppearance resolvedAppearance
     property bool mirrored: false
+    // Lane between the track edge and its segments, for concentric corners.
+    property real trackInset: 0
     LayoutMirroring.enabled: mirrored
     orientation: ListView.Horizontal
     boundsBehavior: Flickable.StopAtBounds
@@ -31,6 +33,7 @@ ListView {
         ControlBackground {
             resolvedAppearance: root.resolvedAppearance
             outlined: false
+            radius: resolvedAppearance.controlRadius > 0 ? resolvedAppearance.controlRadius + root.trackInset : 0
         }
     }
 }

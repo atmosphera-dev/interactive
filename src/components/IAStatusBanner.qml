@@ -14,8 +14,12 @@ IAPane {
     property string actionText: ""
     signal actionRequested()
 
+    readonly property color _semanticText: validation === IA.Presentation.Invalid ? IA.Appearance.colors.errorText
+        : validation === IA.Presentation.Warning ? IA.Appearance.colors.warningText
+        : IA.Appearance.colors.successText
     backgroundColor: validation === IA.Presentation.Invalid ? IA.Appearance.colors.errorSurface
         : validation === IA.Presentation.Warning ? IA.Appearance.colors.warningSurface
+        : validation === IA.Presentation.Valid ? IA.Appearance.colors.successSurface
         : IA.Appearance.colors.canvas
     contentItem: RowLayout {
         spacing: IA.Appearance.metrics.spacingS
@@ -27,9 +31,7 @@ IAPane {
             Layout.alignment: Qt.AlignVCenter
             name: root.iconName
             source: IA.IconSource.resolve(root, root.iconSource)
-            color: root.validation === IA.Presentation.Invalid ? IA.Appearance.colors.errorText
-                : root.validation === IA.Presentation.Warning ? IA.Appearance.colors.warningText
-                : root.foregroundColor
+            color: root.validation === IA.Presentation.None ? root.foregroundColor : root._semanticText
         }
         ColumnLayout {
             objectName: "iaBannerText"
@@ -52,9 +54,8 @@ IAPane {
                 Layout.minimumWidth: 0
                 text: root.message
                 textFormat: Text.PlainText
-                foregroundColor: root.validation === IA.Presentation.Invalid ? IA.Appearance.colors.errorText
-                    : root.validation === IA.Presentation.Warning ? IA.Appearance.colors.warningText
-                    : IA.Appearance.colors.secondaryText
+                foregroundColor: root.validation === IA.Presentation.None
+                    ? IA.Appearance.colors.secondaryText : root._semanticText
                 wrapMode: Text.Wrap
             }
         }

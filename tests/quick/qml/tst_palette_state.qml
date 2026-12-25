@@ -50,8 +50,8 @@ Item {
         function test_nestedUpdateReachesFontBindings(): void {
             fixture.nestedEnabled = true;
             IA.Appearance.input = {fontScale: 2};
-            compare(fixture.consumer.font.pixelSize, 26);
-            compare(fixture.observedAliasSize, 26);
+            compare(fixture.consumer.font.pixelSize, 28);
+            compare(fixture.observedAliasSize, 28);
             compare(fixture.observedScale, 2);
             compare(fixture.observedAccent, "#8657b8");
             compare(fixture.probe.countFor("font"), 1);
@@ -84,13 +84,13 @@ Item {
             compare(fixture.probe.countFor("height"), 0);
             compare(fixture.probe.countFor("surface"), 0);
             first.input = {fontScale: 2};
-            compare(fixture.consumer.font.pixelSize, 13);
+            compare(fixture.consumer.font.pixelSize, 14);
             second.input = {fontScale: 2};
-            compare(fixture.consumer.font.pixelSize, 26);
+            compare(fixture.consumer.font.pixelSize, 28);
             fixture.facade.backgroundColor = "#8657b8";
             verify(fixture.probe.destroyAppearance(second));
             compare(fixture.facade.source, null);
-            compare(fixture.consumer.font.pixelSize, 13);
+            compare(fixture.consumer.font.pixelSize, 14);
             compare(fixture.facade.backgroundColor, "#8657b8");
             verify(fixture.probe.countFor("font") >= 2);
             verify(TestProbe.render(fixture));

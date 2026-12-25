@@ -139,10 +139,12 @@ Rectangle {
             const pixels = grabImage(scene);
             verify(pixels.width > 0 && pixels.height > 0);
             const point = icon.mapToItem(scene, icon.width / 2, icon.height / 2);
-            const frame = data.index === 2 ? findChild(control.background, "iaSegmentFrame") as Rectangle
-                : control.background as Rectangle;
+            const frame = control.background as IA.ControlBackground;
             verify(frame !== null);
-            const background = frame.color;
+            // The icon is centered on a raised face's midpoint tone.
+            const face = frame.colors.faceColor, base = frame.color;
+            const background = frame.raised ? Qt.rgba((face.r + base.r) / 2, (face.g + base.g) / 2,
+                (face.b + base.b) / 2, base.a) : base;
             const alpha = 128 / 255;
             const expected = data.mode === "tinted"
                 ? Qt.rgba(192 / 255 * alpha + (background.r * background.a + 1 - background.a) * (1 - alpha),

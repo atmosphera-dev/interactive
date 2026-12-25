@@ -57,7 +57,7 @@ Item {
             compare(fixture.probe.snapshot().identity, before.identity);
             fixture.probe.resetCounts();
             IA.Appearance.input = {fontScale: 1.5, tokens: {colors: {text: "#102030"}}};
-            compare(fixture.editor.font.pixelSize, 20);
+            compare(fixture.editor.font.pixelSize, 21);
             verify(TestProbe.render(fixture));
             compare(fixture.probe.countFor("documentFont"), 1);
             verify(fixture.probe.countFor("documentSizeChanged") > 0);

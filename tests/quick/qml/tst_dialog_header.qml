@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Templates as T
 import QtTest
@@ -14,7 +15,7 @@ Item {
     property bool captureHeaders: false
     Component { id: plain; IADialog { standardButtons: T.Dialog.Close; Rectangle { implicitWidth: 120; implicitHeight: 30; color: "#804020" } } }
     Component { id: customHeading; Item { implicitWidth: 120; implicitHeight: 17 } }
-    Component { id: picker; IAColorDialog { parentWindow: scene.Window.window; colorValue: "#a649335f" } }
+    Component { id: picker; IAColorDialog { parentWindow: TestProbe.hostWindow(scene); colorValue: "#a649335f" } }
     Component {
         id: scrolling
         IADialog {
@@ -87,6 +88,7 @@ Item {
             const cornerX=data.rtl ? 0.5 : band.width-0.5;
             const corner=band.mapToItem(host.contentItem,cornerX,0.5);
             const before=TestProbe.renderedPixel(host.contentItem,corner.x,corner.y);
+            tryVerify(() => TestProbe.inputHostReady(close));
             close.forceActiveFocus(Qt.TabFocusReason);
             verify(TestProbe.render(close));
             verify(close.visualFocus);

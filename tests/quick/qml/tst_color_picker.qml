@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Templates as T
 import QtTest
@@ -13,7 +14,7 @@ Item {
     property color applied: Qt.rgba(0.23456, 0.34567, 0.45678, 0.65432)
     property int edits: 0
     property int writerPolicy: 0
-    IAButton { id: opener; x: 30; y: 30; text: "Choose color"; onClicked: dialog.open() }
+    IAButton { id: opener; x: 30; y: 30; text: "Choose color"; onClicked: scene.dialog.open() }
     property IAColorDialog dialog: null
     property IAColorDialog peer: null
     Component { id: directSurfaceComponent; IA.ColorPlaneSurface {} }
@@ -21,7 +22,7 @@ Item {
         id: pickerComponent
         IAColorDialog {
             title: "Accent color"
-            parentWindow: scene.Window.window
+            parentWindow: TestProbe.hostWindow(scene)
             colorValue: scene.applied
             onColorEdited: value => {
                 ++scene.edits;
@@ -34,7 +35,7 @@ Item {
         id: peerComponent
         IAColorDialog {
             title: "Amber color"
-            parentWindow: scene.Window.window
+            parentWindow: TestProbe.hostWindow(scene)
             colorValue: "#99739548"
         }
     }
@@ -72,15 +73,24 @@ Item {
             verify(TestProbe.render(dialog.contentItem));
         }
         function reopen(stage): void {
+            // A hidden popup can still own keyboard input until the native
+            // close reaches the compositor. Finish that handoff before open.
+            tryCompare(dialog,"visible",false);
+            tryVerify(() => TestProbe.exposed(opener) && TestProbe.inputHostReady(opener),
+                5000, "The opener owns input after dismissal: "+stage);
             dialog.open(); tryCompare(dialog,"opened",true);
             tryVerify(function(){return TestProbe.exposed(dialog.contentItem);});
             activatePicker(stage);
+            verify(TestProbe.render(dialog.contentItem));
         }
         function mode(index): void { click(item("iaColorModes").itemAt(index)); }
         function type(field, text): void {
             click(field);
+            tryCompare(field, "activeFocus", true);
+            verify(TestProbe.inputHostReady(field));
             verify(TestProbe.keyClick(field, Qt.Key_A, Qt.ControlModifier));
             verify(TestProbe.typeAscii(field, text));
+            compare(field.text, text, "The field received the entire draft");
         }
         function commit(field): void { verify(TestProbe.keyClick(field, Qt.Key_Return)); }
         function init(): void {
@@ -469,6 +479,8 @@ Item {
             if(scene.edits>before) compare(scene.applied,"#234567");
             reopen("dismissal/"+data.action+"/after-valid");
             type(field,"#unfinished"); commit(field);
+            compare(field.validation,IA.Presentation.Invalid);
+            compare(field.text,"#unfinished");
             const unchanged=Qt.rgba(scene.applied.r,scene.applied.g,scene.applied.b,scene.applied.a),count=scene.edits;
             click((dialog.footer as IADialogButtonBox).standardButton(T.DialogButtonBox.Close)); tryCompare(dialog,"visible",false);
             compare(scene.edits,count); compare(scene.applied,unchanged);

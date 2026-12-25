@@ -12,8 +12,8 @@ import InterActive.Tests
 Item {
     id: scene
     property bool editorRtl: false
-    width: Window.window ? Window.window.width : 1200
-    height: Window.window ? Window.window.height : 820
+    width: Window.window && Window.window.width > 0 ? Window.window.width : 1200
+    height: Window.window && Window.window.height > 0 ? Window.window.height : 820
     ColumnLayout {
         id: layout
         anchors.fill: parent
@@ -88,6 +88,12 @@ Item {
             {key: "rose", name: "Danger", tone: IA.Presentation.Destructive, role: "destructive", seed: "error"}
         ]
 
+        function activatePage(): void {
+            tryVerify(function() { return TestProbe.exposed(page); });
+            verify(TestProbe.activateForInput(page));
+            verify(TestProbe.inputHostReady(page));
+        }
+
         function init(): void {
             verify(TestProbe.freshPaletteSamples());
             PlaygroundState.resetFixtures();
@@ -95,8 +101,12 @@ Item {
             page = createTemporaryObject(pageComponent, layout) as FoundationsPage;
             verify(page !== null);
             compare(page.state, PlaygroundState);
+            activatePage();
+            tryCompare(scene.Window.window, "width", 1200);
+            tryCompare(scene.Window.window, "height", 820);
             verify(TestProbe.render(page));
-            verify(TestProbe.activate(page));
+            compare(scene.width, 1200);
+            compare(scene.height, 820);
         }
 
         function cleanup(): void {
@@ -132,9 +142,11 @@ Item {
 
         function click(item: Item): void {
             verify(item !== null);
-            if (item.mapToItem(editor, 0, 0).x >= 0 && item.mapToItem(editor, 0, 0).y >= 0
-                && isEditorItem(item))
+            if (isEditorItem(item))
                 revealEditor(item);
+            // The host can be unexposed between the last frame and this input.
+            tryVerify(function() { return TestProbe.exposed(item); }, 5000,
+                "Host window not exposed before clicking " + (item.objectName || String(item)));
             verify(TestProbe.click(item, item.width / 2, item.height / 2));
         }
 
@@ -219,7 +231,13 @@ Item {
             choiceActivatedSpy.target = choice;
             choiceActivatedSpy.clear();
             inputSpy.clear();
-            click(dark);
+            // Revealing the editor inserts a layout row and can mirror its
+            // ListView. Measure the target after that layout, then prove hit.
+            verify(waitForPolish(TestProbe.hostWindow(dark)));
+            revealEditor(dark);
+            verify(TestProbe.move(dark, dark.width / 2, dark.height / 2));
+            tryCompare(dark, "hovered", true);
+            verify(TestProbe.click(dark, dark.width / 2, dark.height / 2));
             compare(choice.currentIndex, 1);
             verify(dark.checked && !light.checked);
             compare(IA.Appearance.scheme, "dark");
@@ -344,6 +362,7 @@ Item {
             // opened is a Qt logical-state signal; a recreated native surface
             // must be exposed before the existing frame-observation assertion.
             tryVerify(function() { return TestProbe.exposed(owner); });
+            verify(waitForPolish(TestProbe.hostWindow(owner)));
             verify(TestProbe.render(owner));
             const host = TestProbe.hostWindow(owner);
             verify(host !== null && host !== TestProbe.hostWindow(findChild(directionWindow, "appearanceOpen") as Item));
@@ -451,7 +470,7 @@ Item {
                 dialog.close();
                 tryCompare(dialog, "visible", false);
                 directionWindow.close();
-                verify(TestProbe.activate(page));
+                activatePage();
             }
         }
 
@@ -467,7 +486,8 @@ Item {
         function test_appearanceRowsGeometry(data: var): void {
             verify(PlaygroundState.setAppearance({density: data.touch ? "touch" : "compact", fontScale: data.touch ? 1.5 : 1}));
             const host = data.width === 320 ? narrow320Window : data.width === 360 ? narrow360Window : consumerWindow;
-            host.rightToLeft = data.rtl;
+            if (host === consumerWindow) consumerWindow.rightToLeft = data.rtl;
+            else (host as NarrowMenuWindow).rightToLeft = data.rtl;
             host.show();
             const dialog = data.width === 1200 ? findChild(host, "appearanceWindow") as IADialog : null;
             try {
@@ -481,6 +501,7 @@ Item {
                 }
                 verify(owner !== null);
                 tryVerify(function() { return TestProbe.exposed(owner); });
+                verify(waitForPolish(TestProbe.hostWindow(owner)));
                 verify(TestProbe.render(owner));
                 const lane = findChild(owner, "appearanceSwitchRows") as ColumnLayout;
                 verify(lane !== null);
@@ -524,7 +545,10 @@ Item {
                     verify(!row.activeFocus, "Tab leaves the current visible row");
                     // Restore the requested density without changing the next row's peers.
                     verify(PlaygroundState.setAppearance({density: data.touch ? "touch" : "compact", fontScale: data.touch ? 1.5 : 1}));
+                    verify(waitForPolish(TestProbe.hostWindow(owner)));
                     verify(TestProbe.render(owner));
+                    // Compare the next row with this one in the same settled layout.
+                    previousBottom = row.mapToItem(owner, 0, 0).y + row.height;
                 }
                 const choice = findChild(owner, "appearanceSchemeChoice") as IASegmentedControl;
                 const reset = findChild(owner, "appearanceReset") as IAButton;
@@ -556,8 +580,9 @@ Item {
             } finally {
                 if (dialog !== null) dialog.close();
                 host.close();
-                host.rightToLeft = false;
-                verify(TestProbe.activate(page));
+                if (host === consumerWindow) consumerWindow.rightToLeft = false;
+                else (host as NarrowMenuWindow).rightToLeft = false;
+                activatePage();
             }
         }
 
@@ -739,7 +764,7 @@ Item {
                 dialog.close();
                 tryCompare(dialog, "visible", false);
                 consumerWindow.close();
-                verify(TestProbe.activate(page));
+                activatePage();
             }
         }
 
@@ -1089,11 +1114,14 @@ Item {
                 tryCompare(menu, "visible", false);
             } finally {
                 host.close();
-                verify(TestProbe.activate(page));
+                activatePage();
             }
         }
 
         function revealEditor(item: Item): void {
+            // Visibility, density and disclosure changes reflow the rows. A
+            // previous frame swap alone does not settle the next hit point.
+            verify(waitForPolish(TestProbe.hostWindow(item)));
             const input = findChild(editor, "appearanceInputScroll") as IAScrollView;
             for (const scroll of [input, editorScroll]) {
                 const flick = scroll.contentItem as Flickable;
@@ -1175,6 +1203,7 @@ Item {
                     // dialog closes, not by stealing focus from an open dialog.
                     window.close();
                     tryCompare(window, "visible", false);
+                    tryVerify(function() { return TestProbe.exposed(mainField); });
                     verify(TestProbe.activateForInput(mainField));
                     verify(TestProbe.inputHostReady(mainField), "return to ancestor waits for global ownership");
                     verify(!TestProbe.inputHostReady(field));
@@ -1399,8 +1428,8 @@ Item {
             const picker = findChild(dialog, "iaColorEditor") as IAColorEditor;
             verify(picker !== null);
             tryCompare(picker, "visible", true);
-            tryVerify(function() { return TestProbe.exposed(picker); });
-            verify(TestProbe.render(picker));
+            tryVerify(function() { return TestProbe.exposed(picker); }, 5000, dialog.title + " editor exposed");
+            verify(TestProbe.render(picker), dialog.title + " editor rendered");
             assertRgba(picker.currentColor, expected);
             assertRgba((findChild(picker, "iaColorPreviewSample") as Rectangle).color, expected);
         }
@@ -1536,7 +1565,7 @@ Item {
             openCustomAccent();
             compare(dialog.modal, false);
             compare(dialog.popupType, T.Popup.Window);
-            compare(dialog.footer.standardButtons, T.DialogButtonBox.Close);
+            compare((dialog.footer as T.DialogButtonBox).standardButtons, T.DialogButtonBox.Close);
             assertPickerColor(dialog, defaultAccent);
             compare(JSON.stringify(PlaygroundState.appearanceInput), "{}");
             compare(PlaygroundState.hasAccentOverride, false);
@@ -1703,6 +1732,16 @@ Item {
             compare(TestProbe.paletteSampleBytes(), bytes);
         }
 
+        function checkVisiblePickers(accent: IAColorDialog, amber: IAColorDialog, danger: IAColorDialog): void {
+            tryVerify(function() {
+                return TestProbe.exposed(accent.contentItem) && TestProbe.exposed(amber.contentItem)
+                    && TestProbe.exposed(danger.contentItem);
+            }, 5000, "All three native pickers are exposed together");
+            assertPickerColor(accent, IA.Appearance.colors.accent);
+            assertPickerColor(amber, IA.Appearance.colors.warning);
+            assertPickerColor(danger, IA.Appearance.colors.error);
+        }
+
         function test_visibleSemanticDialogsSurviveAccentReset(): void {
             editorScroll.visible = true;
             verify(PlaygroundState.applyInitialPaletteSuggestions());
@@ -1713,13 +1752,9 @@ Item {
             editor.openAmberPicker();
             editor.openDangerPicker();
             editor.openAccentPicker();
-            assertPickerColor(accent, IA.Appearance.colors.accent);
-            assertPickerColor(amber, IA.Appearance.colors.warning);
-            assertPickerColor(danger, IA.Appearance.colors.error);
+            checkVisiblePickers(accent, amber, danger);
             verify(PlaygroundState.setAppearanceToken("colors", "accent", "#234567"));
-            assertPickerColor(accent, IA.Appearance.colors.accent);
-            assertPickerColor(amber, IA.Appearance.colors.warning);
-            assertPickerColor(danger, IA.Appearance.colors.error);
+            checkVisiblePickers(accent, amber, danger);
             verify(!PlaygroundState.hasAmberCorrection && !PlaygroundState.hasDangerCorrection);
             compare(Object.keys(PlaygroundState.appearanceInput.tokens.colors), ["accent"]);
             verify(PlaygroundState.setSemanticCorrection("warning", Qt.rgba(1, 0.5, 0.1, 1)));
@@ -1728,9 +1763,7 @@ Item {
             verify(reset.visible);
             verify(TestProbe.activate(editor));
             click(reset);
-            assertPickerColor(accent, IA.Appearance.colors.accent);
-            assertPickerColor(amber, IA.Appearance.colors.warning);
-            assertPickerColor(danger, IA.Appearance.colors.error);
+            checkVisiblePickers(accent, amber, danger);
             verify(!PlaygroundState.hasAmberCorrection && !PlaygroundState.hasDangerCorrection);
             compare(JSON.stringify(PlaygroundState.appearanceInput), "{}");
             verify(!TestProbe.paletteSampleExists());
@@ -2188,7 +2221,8 @@ Item {
                     }
                     verify(TestProbe.render(button));
                     verify(background.visible && label.visible);
-                    compare(background.color, button.hovered ? button.hoverBackgroundColor : button.backgroundColor);
+                    compare(background.color, state === "pressed" ? button.pressedBackgroundColor
+                        : button.hovered ? button.hoverBackgroundColor : button.backgroundColor);
                     const inset = findChild(background, "iaPressInset") as Rectangle;
                     const content = button.contentItem as IA.IconLabel;
                     verify(inset !== null && content !== null);
@@ -2493,6 +2527,10 @@ Item {
             compare(field.text, "Uncommitted form draft");
             compare(renderedSummary(), committed);
 
+            // The native close can return keyboard ownership after visible changes.
+            // Let that handoff finish before opening the same dialog again.
+            tryVerify(function() { return TestProbe.inputHostReady(dialogButton); },
+                5000, "The opener owns input after Cancel");
             clickPage(dialogButton);
             assertHost(dialog, data.windowPopups);
             edit(dialogField, "Committed dialog edit");

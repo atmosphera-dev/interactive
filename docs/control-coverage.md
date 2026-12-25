@@ -14,6 +14,10 @@ Ordinary Qt Controls are not an IA fallback.
 | 6 | Surfaces and overlays | IAPane, IAFrame, IAMenu, IAMenuItem, IAMenuSeparator, IAPopup, IADialog, IADialogButtonBox, standalone IAToolTip |
 | 7 | Compositions | IAFieldRow, IASettingsRow, IAStatusBanner, IAEmptyState, IAColorEditor, IAColorDialog |
 
+The default appearance is Satin; its shared drawing lives in Foundation
+(`ControlBackground`, `PopupBackground`, `TabBackground`, `ValueThumb`,
+`ChoiceIndicator`, `SelectableLabel`) and is described in [Appearance](appearance.md).
+
 Menu delegates, submenu arrows/checkmarks, dialog footer buttons, scroll bars,
 focus treatment, and source/name icons are supplied by the library rather than
 page-local replacements. Foundation owns the neutral SVG fixtures and rendering

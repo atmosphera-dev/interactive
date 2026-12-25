@@ -293,7 +293,7 @@ Item {
                 verify(TestProbe.press(solid, solid.width / 2, solid.height / 2));
                 try {
                     tryCompare(solid, "down", true);
-                    verifyVisual(solid, hover, text, originalGeometry);
+                    verifyVisual(solid, solid.pressedBackgroundColor, text, originalGeometry);
                 } finally {
                     verify(TestProbe.release(solid, solid.width / 2, solid.height / 2));
                 }
@@ -309,7 +309,7 @@ Item {
                 verify(TestProbe.press(neutral, neutral.width / 2, neutral.height / 2));
                 try {
                     tryCompare(neutral, "down", true);
-                    verifyVisual(neutral, neutral.hoverBackgroundColor, colors.text, originalGeometry);
+                    verifyVisual(neutral, neutral.pressedBackgroundColor, colors.text, originalGeometry);
                 } finally {
                     verify(TestProbe.release(neutral, neutral.width / 2, neutral.height / 2));
                 }
@@ -324,7 +324,8 @@ Item {
                 for (const child of background.children) {
                     const rectangle = child as Rectangle;
                     if (rectangle !== null)
-                        compare(rectangle.objectName, "iaPressInset", "Only the press inset, no additional focus perimeter");
+                        verify(["iaPressInset", "iaLift"].indexOf(rectangle.objectName) >= 0,
+                            "Only the surface's own relief, no additional focus perimeter");
                 }
                 compare(background.border.color, contrastRatio(colors.focus, selected) >= 3 ? colors.focus : text);
                 compare(background.border.width, IA.Appearance.metrics.focusWidth);

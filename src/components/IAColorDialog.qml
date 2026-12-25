@@ -47,7 +47,7 @@ IADialog {
         bottomPadding: control.bottomPadding
         fontFamily: control.fontFamily
         fontPixelSize: control.fontPixelSize
-        fontWeight: control.fontWeight
+        fontWeight: control._appearance.actionWeight
         background: Item {
             IA.Separator { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top }
             Item {

@@ -3,6 +3,8 @@
 
 namespace InterActive {
 inline constexpr double LabelContrastTarget = 7;
+// Accent share of a selected list row over the finished content surface.
+inline constexpr double SelectionTint = 0.21;
 }
 
 // Shared by the typed output groups, profiles, and validator. Numeric bounds
@@ -75,49 +77,52 @@ inline constexpr double LabelContrastTarget = 7;
     X(spacingM, 12, 0, 128) \
     X(spacingL, 16, 0, 256) \
     X(spacingXL, 24, 0, 256) \
-    X(controlHeight, 30, 0, 512) \
-    X(toolHeight, 28, 0, 512) \
-    X(controlRadius, 4, 0, 128) \
-    X(popupRadius, 8, 0, 128) \
+    X(controlHeight, 32, 0, 512) \
+    X(toolHeight, 32, 0, 512) \
+    X(controlRadius, 7, 0, 128) \
+    X(popupRadius, 12, 0, 128) \
     X(iconSize, 16, 1, 256) \
-    X(indicatorSize, 16, 1, 256) \
-    X(choiceGap, 2, 0, 128) \
-    X(choiceCenterRadius, 2, 0, 128) \
-    X(switchWidth, 30, 1, 256) \
-    X(switchHeight, 18, 1, 256) \
+    X(indicatorSize, 18, 1, 256) \
+    X(choiceGap, 3, 0, 128) \
+    X(choiceCenterRadius, 5, 0, 128) \
+    X(switchWidth, 35, 1, 256) \
+    X(switchHeight, 20, 1, 256) \
     X(thumbSize, 14, 1, 256) \
-    X(trackHeight, 4, 1, 128) \
-    X(sliderThumbSize, 16, 1, 256) \
+    X(trackHeight, 5, 1, 128) \
+    X(sliderThumbSize, 20, 1, 256) \
     X(borderWidth, 1, 0, 16) \
     X(focusWidth, 2, 0, 16) \
-    X(pressInsetDepth, 8, 0, 64) \
+    X(pressInsetDepth, 3, 0, 64) \
     X(pressContentShift, 1, 0, 8) \
-    X(rowHeight, 30, 0, 512) \
-    X(popupPadding, 8, 0, 128) \
+    X(rowHeight, 32, 0, 512) \
+    X(popupPadding, 6, 0, 128) \
     X(menuMinWidth, 180, 0, 2048) \
     X(dialogMinWidth, 180, 0, 2048) \
-    X(targetSize, 28, 0, 512) \
+    X(targetSize, 32, 0, 512) \
     X(horizontalPadding, 12, 0, 128) \
     X(verticalPadding, 6, 0, 128) \
     X(spacing, 8, 0, 128) \
     X(scrollBarWidth, 8, 1, 128) \
     X(scrollBarMinimumLength, 24, 1, 512) \
-    X(progressHeight, 4, 1, 128) \
+    X(progressHeight, 5, 1, 128) \
     X(busySize, 20, 1, 256) \
-    X(shadowRadius, 12, 0, 128) \
-    X(shadowOffset, 2, 0, 128) \
+    X(shadowRadius, 20, 0, 128) \
+    X(shadowOffset, 6, 0, 128) \
     X(hairlineWidth, 1, 0, 8) \
     X(fieldWidth, 180, 0, 2048) \
     X(sliderLength, 180, 0, 2048) \
     X(progressWidth, 180, 0, 2048)
 
 #define IA_TYPE_SIZE_TOKENS(X) \
-    X(controlSize, 13, 6, 128) \
+    X(controlSize, 14, 6, 128) \
+    X(labelSize, 13, 6, 128) \
     X(supportingSize, 12, 6, 128) \
-    X(headingSize, 16, 6, 128)
+    X(headingSize, 16, 6, 128) \
+    X(titleSize, 17, 6, 128)
 
 #define IA_TYPE_WEIGHT_TOKENS(X) \
     X(controlWeight, 400, 1, 1000) \
+    X(actionWeight, 550, 1, 1000) \
     X(emphasisWeight, 600, 1, 1000)
 
 #define IA_MOTION_INT_TOKENS(X) \
@@ -131,7 +136,7 @@ inline constexpr double LabelContrastTarget = 7;
 #define IA_MOTION_REAL_TOKENS(X) \
     X(hoverBlend, 0.08, 0, 1) \
     X(pressedBlend, 0.16, 0, 1) \
-    X(pressInsetOpacity, 0.28, 0, 1) \
+    X(pressInsetOpacity, 0.16, 0, 1) \
     X(semanticBlend, 0.08, 0, 1) \
     X(disabledOpacity, 1, 0, 1)
 

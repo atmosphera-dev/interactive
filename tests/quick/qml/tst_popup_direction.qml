@@ -62,8 +62,8 @@ Item {
             restoreMode: Binding.RestoreBindingOrValue
         }
     }
-    DirectionHost { id: a }
-    DirectionHost { id: b }
+    DirectionHost { id: a; title: "IA direction A" }
+    DirectionHost { id: b; title: "IA direction B" }
     component AliasHost: Window {
         id: aliasHost
         visible: false
@@ -312,6 +312,7 @@ Item {
             checkHosts();
         }
         function checkIdle(): void {
+            tryVerify(function() { return TestProbe.exposed(a.opener); });
             tryCompare(a.anchor.T.Overlay.overlay, "visible", false);
             tryCompare(b.anchor.T.Overlay.overlay, "visible", false);
             const count = a.activations;
@@ -328,10 +329,11 @@ Item {
             compare(a.activations, count + 1, "Idle overlay does not intercept the actual background button");
             checkHosts();
         }
-        function make(kind: string, mode: int, owner: DirectionHost): T.Popup {
+        function make(kind: string, mode: int, owner: DirectionHost, observer: QtObject): T.Popup {
             const component = kind === "dialog" ? dialogComponent : kind === "menu" ? menuComponent
                 : kind === "tooltip" ? tooltipComponent : popupComponent;
-            const popup = createTemporaryObject(component, scene, {parent: owner.anchor, popupType: mode}) as T.Popup;
+            const popup = createTemporaryObject(component, scene,
+                {parent: owner.anchor, popupType: mode, lifetimeObserver: observer}) as T.Popup;
             verify(popup !== null);
             popups.push(popup);
             return popup;
@@ -390,7 +392,7 @@ Item {
             return rows;
         }
         function test_parityLifecycle(data: var): void {
-            const popup = make(data.kind, data.mode, a);
+            const popup = make(data.kind, data.mode, a, null);
             const content = popup.contentItem;
             open(popup, a);
             ready(popup, a, true);
@@ -428,14 +430,14 @@ Item {
             a.overlayDirection = data.edge.enabled;
             a.overlayInheritance = data.edge.children;
             a.overlayOverride = true;
-            const popup = make("popup", data.mode, a);
+            const popup = make("popup", data.mode, a, null);
             open(popup, a);
             ready(popup, a, data.edge.expected);
             close(popup);
         }
         function test_contentTypeModalAndDestroy_data(): var { return test_parityLifecycle_data(); }
         function test_contentTypeModalAndDestroy(data: var): void {
-            const popup = make(data.kind, data.mode, a);
+            const popup = make(data.kind, data.mode, a, test);
             open(popup, a);
             ready(popup, a, true);
             const replacementParent = popup.contentItem.parent;
@@ -461,7 +463,6 @@ Item {
             open(popup, a);
             ready(popup, a, true);
             close(popup);
-            popup.lifetimeObserver = test;
             const before = destructions;
             retainedNativeWindow = popup.popupType === T.Popup.Window
                 ? TestProbe.hostWindow(popup.contentItem) : null;
@@ -514,7 +515,7 @@ Item {
         }
         function test_hostMigration(data: var): void {
             prepareMigrationHosts();
-            const popup = make("popup", data.mode, a);
+            const popup = make("popup", data.mode, a, null);
             open(popup, a);
             ready(popup, a, true);
             const oldNative = TestProbe.hostWindow(popup.contentItem);
@@ -565,7 +566,7 @@ Item {
             tryVerify(function() { return TestProbe.exposed(a.anchor); });
         }
         function test_nestedNativeMenu(): void {
-            const popup = make("menu", T.Popup.Window, a) as IAMenu;
+            const popup = make("menu", T.Popup.Window, a, null) as IAMenu;
             open(popup, a);
             ready(popup, a, true);
             const nested = findChild(popup, "nestedMenu") as IAMenu;

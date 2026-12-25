@@ -13,9 +13,9 @@ class INTERACTIVE_FOUNDATION_EXPORT Presentation : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("Presentation provides enums")
 public:
-    enum Tone { Auto, Neutral, Primary, Destructive, Caution };
+    enum Tone { Auto, Neutral, Primary, Destructive, Caution, QuietDestructive };
     Q_ENUM(Tone)
-    enum Validation { None, Warning, Invalid };
+    enum Validation { None, Warning, Invalid, Valid };
     Q_ENUM(Validation)
     enum IndicatorPosition { Leading, Trailing };
     Q_ENUM(IndicatorPosition)

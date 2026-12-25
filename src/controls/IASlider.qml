@@ -52,14 +52,9 @@ T.Slider {
             fillColor: appearance.colors.fillColor
         }
     }
-    handle: IA.ControlBackground {
+    handle: IA.ValueThumb {
         id: thumb
-        objectName: "iaThumb"
         resolvedAppearance: appearance
-        color: colors.thumbColor
-        implicitWidth: IA.Appearance.metrics.sliderThumbSize
-        implicitHeight: IA.Appearance.metrics.sliderThumbSize
-        radius: width / 2
         controlEnabled: control.enabled
         down: control.pressed
         hovered: control.hovered

@@ -12,7 +12,7 @@ Item {
     height: 440
     component CheckReference: Rectangle {
         id: referenceRoot
-        color: IA.Appearance.colors.canvas
+        opacity: 0
         required property real inset
         required property real centerRadius
         required property color centerColor
@@ -102,7 +102,9 @@ Item {
                 compare(data.rtl ? row.rightPadding : row.leftPadding, indicator.width + control.spacing);
                 fuzzyCompare(indicator.mapToItem(control, 0, indicator.height / 2).y,
                     row.mapToItem(control, 0, row.height / 2).y, 0.001);
-                verify(control.height >= control.minimumHeight);
+                const minimum = index === 0 ? (control as IACheckBox).minimumHeight
+                    : index === 1 ? (control as IARadioButton).minimumHeight : (control as IASwitch).minimumHeight;
+                verify(control.height >= minimum);
                 compare(control.topPadding, IA.Appearance.metrics.verticalPadding);
                 compare(control.bottomPadding, IA.Appearance.metrics.verticalPadding);
                 if (data.density === "touch") verify(control.height >= 44);
@@ -176,7 +178,7 @@ Item {
                 const indicator = control.indicator as IA.ChoiceIndicator;
                 const reference = index === 0 ? createTemporaryObject(checkReferenceComponent, scene, {
                     width: indicator.width, height: indicator.height,
-                    inset: indicator.innerInset, centerRadius: IA.Appearance.metrics.choiceCenterRadius,
+                    inset: indicator.fillInset, centerRadius: Math.max(0, indicator.radius - indicator.fillInset),
                     centerColor: "transparent", markColor: "transparent", partial: false, selected: false
                 }) as CheckReference : null;
                 for (const state of ["off", "on", "hover", "pressed", "inactive", "disabled", "focus", "partial"]) {
@@ -189,19 +191,27 @@ Item {
                     indicator.focused = state === "focus";
                     const expected = indicator.selected ? indicator.colors.choiceCenterColor
                         : index === 2 ? indicator.colors.choiceTrackColor : indicator.colors.backgroundColor;
+                    verify(TestProbe.render(control));
+                    const image = grabImage(scene);
+                    const center = indicator.mark as Rectangle;
+                    compare(center.color, expected);
                     if (reference) {
+                        // Exchange the two drawings over the same background at
+                        // the same device coordinates, including subpixel phase.
                         const position = indicator.mapToItem(scene, 0, 0);
-                        reference.x = 500 + position.x % 1;
+                        reference.x = position.x;
                         reference.y = position.y;
+                        reference.inset = indicator.fillInset;
+                        reference.centerRadius = Math.max(0, indicator.radius - indicator.fillInset);
+                        reference.color = indicator.color;
+                        reference.radius = indicator.radius;
+                        reference.border.color = indicator.border.color;
+                        reference.border.width = indicator.border.width;
                         reference.centerColor = expected;
                         reference.markColor = indicator.markColor;
                         reference.partial = indicator.partial;
                         reference.selected = indicator.selected;
                     }
-                    verify(TestProbe.render(control));
-                    const image = grabImage(scene);
-                    const center = indicator.mark as Rectangle;
-                    compare(center.color, expected);
                     let centerPixels = 0;
                     let markPixels = 0;
                     for (let y = 0; y < indicator.height; ++y)
@@ -215,11 +225,17 @@ Item {
                     if (reference) {
                         // Compare exact AA-composited glyph pixels to an independent
                         // same-scale icon, rather than require a fully opaque SVG pixel.
+                        indicator.opacity = 0;
+                        reference.opacity = 1;
+                        verify(TestProbe.render(reference));
+                        const expectedImage = grabImage(scene);
+                        reference.opacity = 0;
+                        indicator.opacity = 1;
                         for (let row = 0; row < center.height; ++row)
                             for (let column = 0; column < center.width; ++column) {
                                 const x = center.x + column;
                                 const y = center.y + row;
-                                compare(pixelAt(image, indicator, x, y), pixelAt(image, reference, x, y), state);
+                                compare(pixelAt(image, indicator, x, y), pixelAt(expectedImage, reference, x, y), state);
                             }
                     }
                     if (expected.a === 1) verify(centerPixels > 0, "Actual center pixels use the finished state role: " + state);

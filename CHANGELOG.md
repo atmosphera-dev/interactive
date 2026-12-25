@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+Satin is the default appearance: lit neutral actions, fine outlines, contrast-paired
+choices, underlined tabs, raised segments, accent-tinted rows with a check, and one
+shell for floating surfaces. Default sizes grew to 32 px controls and 14 px text;
+check layouts that relied on the old implicit sizes.
+
+Added `labelSize`, `titleSize` and `actionWeight` tokens, `Presentation`
+`QuietDestructive` and `Valid`, `IAItemDelegate.selectionMark` and `menuHighlight`,
+and `pressedBackgroundColor` on IAButton and IAToolButton. Dialog Discard buttons
+are quiet. Dialog titles follow `titleSize` instead of `headingSize`.
+
 ## [0.1.1] - 2026-11-22
 
 Add the native-template IAComboBox with model/role selection, editable input,

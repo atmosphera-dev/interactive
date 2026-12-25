@@ -89,12 +89,20 @@ using ControlNoncolorOverrides = SparseControlValues<ControlNoncolorValue, Contr
 using ControlInputErrors = SparseControlValues<QVariantMap, size_t(ControlInput::Count)>;
 
 enum class StateTableColor { Placeholder, Selection, SelectionText, Link, ChoiceTrack, ChoiceDisabledTrack, ChoiceGap,
-    ValueRemainder, ScrollHover, ScrollPressed, MenuPopup, TabCanvas, Count };
+    ValueRemainder, ScrollHover, ScrollPressed, MenuPopup, TrackCanvas,
+    FaceHighlight, SelectedEdge, ChoiceThumb, RowSelection, RowInactive, RowText, Count };
 using StateTableSharedColors = std::array<QColor, size_t(StateTableColor::Count)>;
 
 enum class ControlFamily { Button, Tool, Field, Surface, Popup, Label, Delegate, Tab, Choice, Tooltip, MenuItem, TabBar,
-    Slider, Progress, ScrollBar, Count };
+    Slider, Progress, ScrollBar, Segment, SegmentTrack, ColorWell, Count };
 constexpr size_t ControlFamilyCount = size_t(ControlFamily::Count);
+// Auto and Neutral share the first slot of every tone-indexed table.
+constexpr size_t ToneCount = 5;
+constexpr size_t ValidationCount = size_t(Presentation::Valid) + 1;
+constexpr size_t toneIndex(Presentation::Tone tone)
+{
+    return tone == Presentation::Auto ? 0 : size_t(tone) - size_t(Presentation::Neutral);
+}
 
 struct StateTableRecipe {
     ControlFamily family = ControlFamily::Button;
@@ -156,9 +164,11 @@ struct FamilyDescriptor {
     bool semanticTextOnly;
     bool destructiveTextOnly = false;
     bool textContrast = true;
+    qreal TypographyRecord::*headingSize = &TypographyRecord::headingSize;
+    int TypographyRecord::*fontWeight = &TypographyRecord::controlWeight;
     bool usesSemanticText(Presentation::Tone tone) const
     {
-        return semanticTextOnly || (destructiveTextOnly && tone == Presentation::Destructive);
+        return semanticTextOnly || tone == Presentation::QuietDestructive || (destructiveTextOnly && tone == Presentation::Destructive);
     }
 };
 std::optional<ControlFamily> controlFamily(const QString &family);
@@ -213,7 +223,7 @@ struct PaletteState {
 private:
     // GUI-thread-only lazy memoization within this immutable palette. Auto and
     // Neutral share a slot; only combinations actually requested are built.
-    mutable std::array<std::shared_ptr<const StateTableData>, ControlFamilyCount * 4 * 3> m_stateTables;
+    mutable std::array<std::shared_ptr<const StateTableData>, ControlFamilyCount * ToneCount * ValidationCount> m_stateTables;
     mutable std::map<ControlColorMapping, std::shared_ptr<const ControlFindings>> m_controlFindings;
 };
 

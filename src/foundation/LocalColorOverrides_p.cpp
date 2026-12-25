@@ -205,21 +205,23 @@ std::shared_ptr<const StateTableData> LocalColorOverrides::buildStateTable(
     };
     const bool interactive = familyDescriptor(recipe.family).interactive;
     const bool selection = recipe.family == ControlFamily::Button || recipe.family == ControlFamily::Tool
-        || recipe.family == ControlFamily::Delegate || recipe.family == ControlFamily::Tab
-        || recipe.family == ControlFamily::Choice;
-    if (recipe.family == ControlFamily::TabBar && !owned(ControlColor::backgroundColor)) {
+        || recipe.family == ControlFamily::Delegate || recipe.family == ControlFamily::Segment
+        || recipe.family == ControlFamily::Choice || recipe.family == ControlFamily::ColorWell
+        // A page is normally only underlined; an owned fill is a real selection.
+        || (recipe.family == ControlFamily::Tab && owned(ControlColor::selectedBackgroundColor));
+    if (recipe.family == ControlFamily::SegmentTrack && !owned(ControlColor::backgroundColor)) {
         // The track separates its raised segment from the effective canvas.
         // Only this search uses that surround; text diagnostics keep backdrop.
         put(ControlColor::backgroundColor, feedback(values.value(ControlColor::backgroundColor),
             values.value(ControlColor::foregroundColor), recipe.hoverBlend,
             {values.value(ControlColor::selectedBackgroundColor),
-                ColorMath::composite(sharedColors[size_t(StateTableColor::TabCanvas)], QColor(Qt::white))},
-            QStringLiteral("tabTrackColor"), 0, true, true, sharedColors[size_t(StateTableColor::TabCanvas)]));
+                ColorMath::composite(sharedColors[size_t(StateTableColor::TrackCanvas)], QColor(Qt::white))},
+            QStringLiteral("tabTrackColor"), 0, true, true, sharedColors[size_t(StateTableColor::TrackCanvas)]));
     }
     const QColor rest = values.value(ControlColor::backgroundColor);
     QColor text = values.value(ControlColor::foregroundColor);
     QList<QColor> hoverReservations{rest};
-    if (recipe.family == ControlFamily::Tab)
+    if (recipe.family == ControlFamily::Segment)
         hoverReservations.append(values.value(ControlColor::selectedBackgroundColor));
     if (interactive) {
         if (!owned(ControlColor::foregroundColor) && !owned(ControlColor::hoverBackgroundColor)) {
@@ -254,6 +256,17 @@ std::shared_ptr<const StateTableData> LocalColorOverrides::buildStateTable(
                 {rest}, QStringLiteral("pressedBackgroundColor"), 2));
         diagnoseOwned(ControlColor::pressedBackgroundColor, {rest}, 2);
     }
+    if (recipe.family == ControlFamily::Delegate && sharedColors[size_t(StateTableColor::RowText)].isValid()) {
+        const auto tint = [&](ControlColor background, ControlColor foreground, StateTableColor seed) {
+            if (owned(background))
+                return;
+            put(background, sharedColors[size_t(seed)]);
+            if (!owned(foreground))
+                put(foreground, sharedColors[size_t(StateTableColor::RowText)]);
+        };
+        tint(ControlColor::selectedBackgroundColor, ControlColor::selectedForegroundColor, StateTableColor::RowSelection);
+        tint(ControlColor::inactiveBackgroundColor, ControlColor::inactiveForegroundColor, StateTableColor::RowInactive);
+    }
     if (recipe.family == ControlFamily::Choice) {
         // A choice owns a small accent center, not a neutral navigation band.
         // Resolve its light pair once, preserving explicit local/application pairs.
@@ -277,6 +290,19 @@ std::shared_ptr<const StateTableData> LocalColorOverrides::buildStateTable(
         selectedHover = feedback(selected, values.value(ControlColor::selectedForegroundColor), recipe.hoverBlend,
             {rest, hover, selected}, QStringLiteral("selectedHoverBackgroundColor"), 3);
         diagnoseOwned(ControlColor::selectedBackgroundColor, {rest, hover}, 3);
+    }
+    if (recipe.family == ControlFamily::Tab && !owned(ControlColor::selectedBackgroundColor)) {
+        selectedHover = values.value(ControlColor::hoverBackgroundColor);
+        // accentText is resolved on content alone. A current page also needs
+        // its label and underline to remain readable on the finished hover.
+        const QColor page = values.value(ControlColor::selectedBackgroundColor);
+        const QColor label = values.value(ControlColor::selectedForegroundColor);
+        if (page.alpha() == 0 && !owned(ControlColor::selectedForegroundColor) && !readable(selectedHover, label)) {
+            const QColor adjusted = ColorMath::contrastingText(label, {page, selectedHover}, canvas, recipe.target);
+            put(ControlColor::selectedForegroundColor, adjusted);
+            if (!owned(ControlColor::inactiveForegroundColor) && !owned(ControlColor::inactiveBackgroundColor))
+                put(ControlColor::inactiveForegroundColor, adjusted);
+        }
     }
     if (recipe.family == ControlFamily::MenuItem) {
         // The mapped accent/onAccent pair is already finished. Sparse local
@@ -325,6 +351,7 @@ std::shared_ptr<const StateTableData> LocalColorOverrides::buildStateTable(
     const QColor disabledCenter = values.value(ControlColor::disabledForegroundColor);
     const QColor disabledMark = choice ? ColorMath::contrastingText(QColor(Qt::white),
         {disabledCenter}, canvas, LabelContrastTarget) : QColor();
+    const bool segment = recipe.family == ControlFamily::Segment;
     const bool slider = recipe.family == ControlFamily::Slider;
     const bool progress = recipe.family == ControlFamily::Progress;
     const bool scroll = recipe.family == ControlFamily::ScrollBar;
@@ -335,23 +362,46 @@ std::shared_ptr<const StateTableData> LocalColorOverrides::buildStateTable(
         : sharedColors[size_t(StateTableColor::ScrollHover)];
     const QColor scrollPressed = owned(ControlColor::foregroundColor) ? scrollRest
         : sharedColors[size_t(StateTableColor::ScrollPressed)];
+    // Each off thumb is judged on its own visible track: one ordinary foreground
+    // cannot always cover conflicting state fills. An owned foreground is exact.
+    const auto choiceThumb = [&](const QColor &track, ControlColor state) {
+        const QColor label = values.value(ControlColor::foregroundColor);
+        if (owned(ControlColor::foregroundColor))
+            return label;
+        const QColor quiet = sharedColors[size_t(StateTableColor::ChoiceThumb)];
+        if (!owned(ControlColor::backgroundColor) && !owned(state)
+            && ColorMath::contrastRatio(quiet, visible(track)) >= 3)
+            return quiet;
+        return readable(track, label) ? label : ColorMath::contrastingText(label, {track}, canvas, recipe.target);
+    };
+    const QColor thumbRest = choice ? choiceThumb(offTrack, ControlColor::backgroundColor) : scrollRest;
+    const QColor thumbHover = choice ? choiceThumb(offHover, ControlColor::hoverBackgroundColor) : scrollHover;
+    const QColor thumbPressed = choice ? choiceThumb(offPressed, ControlColor::pressedBackgroundColor) : scrollPressed;
     const auto entry = [&](const QColor &fill, ControlColor foreground, bool disabled = false,
-                           QColor center = {}, QColor track = {}, QColor scrollThumb = {}) {
+                           QColor center = {}, QColor track = {}, QColor stateThumb = {},
+                           bool selectedEdge = false, QColor face = {}) {
         const QColor text = values.value(foreground);
-        const QColor border = values.value(disabled ? ControlColor::disabledBorderColor : ControlColor::borderColor);
+        const bool edged = selectedEdge && (choice || segment);
+        const QColor selectedBorder = sharedColors[size_t(StateTableColor::SelectedEdge)];
+        const QColor border = edged && selectedBorder.isValid() && !owned(ControlColor::borderColor)
+            ? selectedBorder
+            : values.value(disabled ? ControlColor::disabledBorderColor : ControlColor::borderColor);
         const QColor focus = values.value(ControlColor::focusColor);
         const QColor surface = ColorMath::composite(choice ? sharedColors[size_t(StateTableColor::ChoiceGap)] : fill, backdrop);
+        // A choice's focus edge touches its fill, so the shared role must read
+        // against both sides. An owned focus color stays exact when it can.
         const QColor focusedBorder = invalidFocus ? border
+            : choice && !disabled && !owned(ControlColor::focusColor) ? ColorMath::contrastingText(focus,
+                selectedEdge ? QList<QColor>{surface, center} : QList<QColor>{surface, track, fill}, backdrop, 3)
             : ColorMath::contrastRatio(focus, surface) >= 3 ? focus : choice ? border : text;
         const QColor remainder = disabled ? values.value(ControlColor::disabledBackgroundColor)
             : slider ? sharedColors[size_t(StateTableColor::ValueRemainder)]
             : progress || scroll ? fill : values.value(ControlColor::borderColor);
-        const QColor thumb = scroll ? (disabled ? values.value(ControlColor::disabledForegroundColor) : scrollThumb)
-            : slider ? fill : QColor();
+        const QColor thumb = scroll || choice ? (disabled ? text : stateThumb) : slider ? fill : QColor();
         const bool menuHighlight = recipe.family == ControlFamily::MenuItem && !disabled
             && (foreground == ControlColor::selectedForegroundColor || foreground == ControlColor::inactiveForegroundColor);
-        const bool conditionalBorder = menuHighlight && ColorMath::contrastRatio(fill,
-            sharedColors[size_t(StateTableColor::MenuPopup)]) < recipe.target;
+        const bool conditionalBorder = (edged && segment) || (menuHighlight && ColorMath::contrastRatio(fill,
+            sharedColors[size_t(StateTableColor::MenuPopup)]) < recipe.target);
         return StateColors(fill, values.value(foreground),
             border, focus,
             values.value(disabled ? ControlColor::disabledForegroundColor : ControlColor::fillColor),
@@ -361,19 +411,25 @@ std::shared_ptr<const StateTableData> LocalColorOverrides::buildStateTable(
              sharedColors[size_t(StateTableColor::ChoiceGap)], choice ? center : QColor(),
              !choice ? QColor() : disabled ? disabledMark
                  : foreground == ControlColor::inactiveForegroundColor ? values.value(foreground) : onMark,
-              choice ? track : QColor(), thumb, conditionalBorder);
+              choice ? track : QColor(), thumb, conditionalBorder, face);
     };
-    const auto ordinary = entry(rest, ControlColor::foregroundColor, false, on, offTrack, scrollRest);
+    // The label must also read on the lighter top tone; an owned fill is exact.
+    const QColor highlight = sharedColors[size_t(StateTableColor::FaceHighlight)];
+    const QColor face = highlight.isValid() && !owned(ControlColor::backgroundColor)
+        && readable(highlight, values.value(ControlColor::foregroundColor)) ? highlight : QColor();
+    const auto ordinary = entry(rest, ControlColor::foregroundColor, false, on, offTrack, thumbRest, false, face);
     const auto hover = entry(values.value(ControlColor::hoverBackgroundColor), ControlColor::foregroundColor,
-        false, selectedHover, offHover, scrollHover);
+        false, selectedHover, offHover, thumbHover);
     const auto pressed = entry(values.value(ControlColor::pressedBackgroundColor), ControlColor::foregroundColor,
-        false, onPressed, offPressed, scrollPressed);
-    const auto selected = entry(on, ControlColor::selectedForegroundColor, false, on, offTrack, scrollRest);
+        false, onPressed, offPressed, thumbPressed);
+    const auto selected = entry(on, ControlColor::selectedForegroundColor, false, on, offTrack, thumbRest, true);
     const auto inactive = entry(values.value(ControlColor::inactiveBackgroundColor), ControlColor::inactiveForegroundColor,
-        false, values.value(ControlColor::inactiveBackgroundColor), offTrack, scrollRest);
+        false, values.value(ControlColor::inactiveBackgroundColor), offTrack, thumbRest, true);
+    const auto selectedPressed = entry(values.value(ControlColor::pressedBackgroundColor), ControlColor::foregroundColor,
+        false, onPressed, offPressed, thumbPressed, true);
     table->states = {ordinary, hover, pressed, selected,
-        entry(selectedHover, ControlColor::selectedForegroundColor, false, selectedHover, offHover, scrollHover),
-        recipe.family == ControlFamily::MenuItem ? selected : pressed,
+        entry(selectedHover, ControlColor::selectedForegroundColor, false, selectedHover, offHover, thumbHover, true),
+        recipe.family == ControlFamily::MenuItem ? selected : selectedPressed,
         inactive, inactive,
         entry(values.value(ControlColor::disabledBackgroundColor), ControlColor::disabledForegroundColor,
             true, disabledCenter, disabledTrack)};

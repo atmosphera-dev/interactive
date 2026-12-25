@@ -16,7 +16,12 @@ Item {
         name: "StatusBanner"
         when: windowShown
         function cleanup(): void { IA.Appearance.input={}; }
-        function frame(item): void { verify(TestProbe.render(item)); }
+        function frame(item): void {
+            const host=TestProbe.hostWindow(item);
+            verify(host !== null);
+            verify(waitForPolish(host));
+            verify(TestProbe.render(item));
+        }
         function near(a,b,label): void { fuzzyCompare(a,b,0.5,label); }
         function test_lanes_data(): var {
             const rows=[];

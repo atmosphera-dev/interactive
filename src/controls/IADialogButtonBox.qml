@@ -73,11 +73,11 @@ T.DialogButtonBox {
         id: button
         fontFamily: control.fontFamily
         fontPixelSize: control.fontPixelSize
-        fontWeight: control.fontWeight
+        fontWeight: appearance.actionWeight
         tone: {
             const role = T.DialogButtonBox.buttonRole;
             if (role === T.DialogButtonBox.DestructiveRole)
-                return IA.Presentation.Destructive;
+                return IA.Presentation.QuietDestructive;
             const completion = role === T.DialogButtonBox.AcceptRole
                 || role === T.DialogButtonBox.YesRole || role === T.DialogButtonBox.ApplyRole;
             // Qt publishes standardButtons after constructing all delegates.
