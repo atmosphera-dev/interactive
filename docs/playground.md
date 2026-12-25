@@ -231,11 +231,10 @@ dark adds `{"scheme":"dark"}`, and the partial-profile scene supplies
 `{"tokens":{"colors":{"accent":"#8657b8"}}}` unless other explicit options
 add fields. Input is installed before the first visible frame.
 
-The everyday toolbar contains three icon-only tools on one centerline: the current
+The full-width toolbar leads with InterActive and has three icon-only tools on one centerline: the current
 Light/Dark scheme (sun/moon, click to switch), an accent swatch opening the preset
 menu, and sliders opening **Appearance**. One trailing single-line status reports
-the saved-accent count. The neutral sidebar consumes IA's ordinary selected-row
-appearance, rather than an inverse local palette.
+the saved-accent count, shortened to the number in a narrow window.
 
 **Appearance** is a non-native, Window-hosted `IADialog` containing the persistent
 appearance editor. Closing and reopening it retains manual hex/JSON drafts and
@@ -261,15 +260,17 @@ full WCAG AAA compliance or a guarantee for arbitrary application/local colors.
 
 ### Live Palette Calibration
 
-The Appearance window's **Accent**, **Amber** (warning/caution) and **Danger** (error) buttons
-show applied root colors as swatches and hex readouts. Accent opens an anchored
+The Appearance window's **Accent** button shows the applied color as a swatch and
+hex readout. **Amber** (warning/caution) and **Danger** (error) are color wells:
+the sample opens a menu of presets and **Default**, and the color wheel opens the
+live dialog. Accent opens an anchored
 menu of twelve suggested calibration accents plus **Custom…**, which opens its
 existing live color dialog. Each preset shows its original swatch, name and hex.
 Saved presets have grey name/hex text and a saved accessibility description, but
 remain selectable by pointer or keyboard. The closed button names the matching
 preset and uses the same saved grey; unmatched or translucent accents say Custom
-with the actual color readout. Amber and Danger still open their live pickers.
-All use thin playground adapters over the shared `IAColorEditor`/`IAColorDialog`.
+with the actual color readout.
+All three live dialogs use thin playground adapters over the shared `IAColorEditor`/`IAColorDialog`.
 Opening or synchronizing does not create an override. Color
 and alpha changes apply immediately through the same appearance-input writer as the JSON
 editor and external input, so the real library consumers update while the picker
@@ -283,7 +284,7 @@ as the accent edit. Equal full-precision RGBA assignments keep corrections;
 precision/alpha changes count as different. Returning to an old accent does not
 revive its corrections. Scheme, contrast and unrelated token patches keep them.
 
-**Reset amber / Reset danger** restores the picker-owned baseline, or removes an
+**Default** in the Amber or Danger menu restores the picker-owned baseline, or removes an
 ordinary explicit semantic root when no picker owns it. **Reset accent** removes
 the accent and clears both picker-owned corrections together, even at default blue.
 Empty containers are pruned; no remembered generated color is inserted. Explicit
@@ -396,10 +397,23 @@ currentColor contract rather than private Qt fallback probes.
 
 ### Gallery Consumers
 
-The Profile preferences specimen includes a real `IAComboBox` for Delivery
+Foundations lays out the same three groups in one, two or three columns
+according to available width and control metrics. The first group contains
+profile actions, text fields and choices. It includes a real `IAComboBox` for Delivery
 schedule, synchronized with the same daily/weekly draft as the radio examples.
 External draft changes do not activate it; interactive selection updates the
 draft and Apply commits through the existing fixture owner.
+
+Select a collection to update the inspector. The list tools inspect and pin the
+selected collection. Remove clears the preview without deleting any collections.
+Restore brings back the list with the same selection and pin. The Details tab shows its item count and draft
+delivery schedule. The segments cap the preview at 10, 50 or all items; the
+slider drives the percentage and corresponding progress count. The accent
+well uses the editor's presets, live color dialog and calibration reset.
+
+The last group opens the real collection menu and profile dialog and shows
+the committed profile and draft status. Below the board, scroll to the surface
+samples, solid semantic buttons and state shelf.
 
 The desktop application ID is `interactive-playground`. All fixture data is
 local and deterministic. Apply updates a separate committed summary; the profile

@@ -4,6 +4,7 @@
 #include "Appearance.h"
 #include "PaletteSampleWriter.h"
 #include "interactive_playground_scene_export.h"
+#include <QList>
 #include <QtQml/qqmlregistration.h>
 #include <array>
 #include <memory>
@@ -42,7 +43,10 @@ class INTERACTIVE_PLAYGROUND_SCENE_EXPORT PlaygroundState : public QObject
     Q_PROPERTY(QString dialogEmail READ dialogEmail WRITE setDialogEmail NOTIFY dialogEmailChanged FINAL)
     Q_PROPERTY(bool validDialog READ validDialog NOTIFY dialogChanged FINAL)
     Q_PROPERTY(qreal previewValue READ previewValue WRITE setPreviewValue NOTIFY previewValueChanged FINAL)
+    Q_PROPERTY(int previewLimitIndex READ previewLimitIndex WRITE setPreviewLimitIndex NOTIFY previewLimitIndexChanged FINAL)
     Q_PROPERTY(int selectedTab READ selectedTab WRITE setSelectedTab NOTIFY selectedTabChanged FINAL)
+    Q_PROPERTY(QVariantList collections READ collections CONSTANT FINAL)
+    Q_PROPERTY(int collectionIndex READ collectionIndex WRITE setCollectionIndex NOTIFY collectionIndexChanged FINAL)
     Q_PROPERTY(bool rowSelected READ rowSelected WRITE setRowSelected NOTIFY rowSelectedChanged FINAL)
     Q_PROPERTY(bool pinned READ pinned WRITE setPinned NOTIFY pinnedChanged FINAL)
     Q_PROPERTY(bool collectionVisible READ collectionVisible WRITE setCollectionVisible NOTIFY collectionVisibleChanged FINAL)
@@ -108,13 +112,18 @@ public:
     Q_INVOKABLE void cancelDialog();
 
     qreal previewValue() const { return m_previewValue; }
+    int previewLimitIndex() const { return m_previewLimitIndex; }
     int selectedTab() const { return m_selectedTab; }
+    QVariantList collections() const { return s_collections; }
+    int collectionIndex() const { return m_collectionIndex; }
     bool rowSelected() const { return m_rowSelected; }
-    bool pinned() const { return m_pinned; }
+    bool pinned() const { return m_pins.at(m_collectionIndex); }
     bool collectionVisible() const { return m_collectionVisible; }
     QString colorReference() const { return m_colorReference; }
     void setPreviewValue(qreal value);
+    void setPreviewLimitIndex(int value);
     void setSelectedTab(int value);
+    void setCollectionIndex(int value);
     void setRowSelected(bool value);
     void setPinned(bool value);
     void setCollectionVisible(bool value);
@@ -144,7 +153,9 @@ signals:
     void dialogEmailChanged();
     void dialogChanged();
     void previewValueChanged();
+    void previewLimitIndexChanged();
     void selectedTabChanged();
+    void collectionIndexChanged();
     void rowSelectedChanged();
     void pinnedChanged();
     void collectionVisibleChanged();
@@ -200,9 +211,14 @@ private:
     QString m_dialogName = m_draft.name;
     QString m_dialogEmail = m_draft.email;
     qreal m_previewValue = 37;
+    static constexpr int allItemsIndex = 2;
+    int m_previewLimitIndex = allItemsIndex;
     int m_selectedTab = 0;
-    bool m_rowSelected = false;
-    bool m_pinned = false;
+    static const QVariantList s_collections;
+    static constexpr int defaultCollection = 1;
+    int m_collectionIndex = defaultCollection;
+    bool m_rowSelected = true;
+    QList<bool> m_pins = QList<bool>(s_collections.size(), false);
     bool m_collectionVisible = true;
     QString m_colorReference;
 };
