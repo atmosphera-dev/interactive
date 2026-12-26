@@ -3,7 +3,7 @@ qt_add_qml_module(interactive_controls SHARED
     URI InterActive
     VERSION 1.0
     DEPENDENCIES QtQuick QtQuick.Shapes TARGET interactive_foundation
-    SOURCES DialogButtonBoxLayout.h DialogButtonBoxLayout.cpp
+    SOURCES DialogButtonBoxLayout.h DialogButtonBoxLayout.cpp InputComposition.h InputComposition.cpp
     QML_FILES
         IAButton.qml IAToolButton.qml IALabel.qml IATextField.qml IAComboBox.qml IAColorWell.qml
         IAColorPlane.qml

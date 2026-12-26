@@ -37,6 +37,25 @@ have identical outer dimensions. In touch density the outer height is at least
 region. Native sample/custom buttons have separate focus, accessible names and
 hit regions; square circle corners remain sample territory.
 
+## Text Field
+
+`IATextField` is the native Qt text field. `iconSource` adds a leading icon in the
+text color. `showClear` reserves a trailing lane for Clear, which is hidden while
+the field is empty, disabled or read-only; the text does not shift as it comes and
+goes. `trailingContent` holds the caller's own actions at their natural size; a
+taller action makes the field taller. Give a tool button `focusWidth` insets, as
+Clear does, to keep its hover fill inside the outline.
+The lanes set the default `leftPadding` and `rightPadding` and mirror with the
+field, so text, placeholder and selection stay between them. A field without these
+options keeps its previous size and padding.
+
+Clear is one user edit: it emits `textEdited` once, undoes in one step, discards an
+unfinished composition and keeps or takes focus. It is not a tab stop. `clearText`
+is its accessible name.
+
+`editCommitted(value)` and `commitEdit(endGesture)` report finished edits. See
+[acting on a finished edit](../USAGE.md#act-on-a-finished-text-edit).
+
 ## Combo Box
 
 `IAComboBox` retains Qt's model, textRole/valueRole, currentIndex/currentValue,

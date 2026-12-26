@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 qt_add_executable(interactive_quick_tests runner.cpp ../shared/TestTraceSetup.h ../shared/TestTraceSetup.cpp)
 set_target_properties(interactive_quick_tests PROPERTIES OUTPUT_NAME interactive-quick-tests)
-target_include_directories(interactive_quick_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../shared")
+target_include_directories(interactive_quick_tests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared" "${PROJECT_SOURCE_DIR}/src/controls")
 target_link_libraries(interactive_quick_tests PRIVATE
     InterActive::Foundation InterActive::Controls InterActive::Components Qt6::QuickTest Qt6::Quick Qt6::Gui Qt6::Test)
 qt_add_qml_module(interactive_quick_tests
@@ -27,6 +28,7 @@ qt_add_qml_module(interactive_quick_tests
         qml/tst_dialog_header.qml
         qml/tst_status_banner.qml
         qml/tst_settings_rows.qml
+        qml/tst_text_field.qml
         qml/tst_popup_direction.qml
         qml/tst_dialogbuttonbox.qml
         qml/tst_icons.qml
@@ -86,6 +88,9 @@ set_tests_properties(interactive.status-banner PROPERTIES RUN_SERIAL TRUE TIMEOU
 add_test(NAME interactive.settings-rows COMMAND interactive_quick_tests
     -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_settings_rows.qml" -maxwarnings 0)
 set_tests_properties(interactive.settings-rows PROPERTIES RUN_SERIAL TRUE TIMEOUT 180 LABELS interactive-overview)
+add_test(NAME interactive.text-field COMMAND interactive_quick_tests
+    -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_text_field.qml" -maxwarnings 0)
+set_tests_properties(interactive.text-field PROPERTIES RUN_SERIAL TRUE TIMEOUT 180 LABELS interactive-overview)
 add_test(NAME interactive.popup-direction COMMAND interactive_quick_tests
     -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_popup_direction.qml" -maxwarnings 0)
 set_tests_properties(interactive.popup-direction PROPERTIES LABELS interactive-overview TIMEOUT 180 RUN_SERIAL TRUE)

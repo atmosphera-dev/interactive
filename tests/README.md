@@ -113,6 +113,12 @@ legitimately keep its parent's keyboard ownership. `TestProbe.click()` reports
 QTest dispatch only, not activation, native pointer input or a focus outcome.
 The native Space boundary uses the same ownership predicate plus Wayland checks.
 
+## Input method composition
+
+`TestProbe.compose(item, preedit, commit)` sends a `QInputMethodEvent` to the item
+with active focus. It exercises Qt's own preedit and commit handling, but no input
+method or compositor text-input protocol.
+
 ## Native Space boundary
 
 `TestProbe.nativeKeyClick(hostItem, Qt.Key_Space)` is test-only. Its caller first

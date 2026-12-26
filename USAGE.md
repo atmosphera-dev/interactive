@@ -227,6 +227,51 @@ and use `setCurrentIndex(index)` when changing selection from code without
 breaking an existing binding. [Segment and switch behavior](docs/appearance.md#segmented-choices-and-switch-rows)
 also covers keyboard navigation and right-to-left layouts.
 
+### Act on a finished text edit
+
+`onTextEdited` runs for every edit: typing, pasting, undo or Clear, but not keys
+that leave the text alone. To save only finished edits, handle `onEditCommitted`
+instead. This row goes in the form's `ColumnLayout`:
+
+```qml
+IAFieldRow {
+    id: folder
+    Layout.fillWidth: true
+    label: qsTr("Download folder")
+    property string path: "Downloads"
+
+    IATextField {
+        id: folderField
+        Layout.fillWidth: true
+        Accessible.name: folder.label
+        text: folder.path
+        showClear: true
+        clearText: qsTr("Clear download folder")
+        onEditCommitted: value => folder.path = value
+    }
+}
+```
+
+- Enter and focus loss publish an edit once. Leaving the field after Enter does
+  not publish it again.
+- Assigning different text to `text`, or calling `clear()`, replaces an edit in
+  progress and is not published. This includes assignments in `onTextEdited`;
+  use `onEditCommitted` to correct a finished value.
+- `insert()`, `remove()`, `undo()` and `redo()` are native edits, even when your
+  code calls them: they emit `textEdited` and are published like typing.
+- Setting or removing `inputMask` can rewrite the text. Qt emits `textEdited` for
+  that too, so `onTextEdited` runs, but the change is not published.
+- Text that `validator` or `inputMask` does not accept yet, or that is still being
+  composed with an input method, stays pending. `validation` only changes the look.
+- Before closing, navigating or applying, call `folderField.commitEdit(true)`. It
+  returns `true` when nothing is left unpublished. On `false`, keep the editor
+  open: the draft is unfinished, or your handler started another edit.
+
+`showClear` adds an undoable Clear, and `iconSource` a leading icon. Put your own
+actions, such as Reveal for a password, in `trailingContent`. Set
+`focusPolicy: Qt.NoFocus` on them, or pressing one takes focus and finishes the
+edit.
+
 ### Show changed settings and offer a reset
 
 `IASettingsRow` and `IAFieldRow` can mark a changed value and offer to reset

@@ -27,6 +27,9 @@ implementation presence is not runtime proof.
 `IASettingsRow` and `IAFieldRow` share label, help, marker and reset presentation.
 Reset is a request to the application, which owns the value and its default.
 
+`IATextField` remains the native editor and adds an optional icon, Clear and caller
+action. `editCommitted` reports finished user edits; the application owns the value.
+
 `IAColorWell` owns native sample/custom buttons and a quick IAMenu, not a full
 color dialog. Its focused suite and separate native state captures cover its
 capsule geometry, circle containment, preset/default signals and reversible

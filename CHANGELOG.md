@@ -19,6 +19,11 @@ Field help now stays visible above a validation message instead of being replace
 labels wrap instead of eliding, and row text is always plain text. Settings rows
 also stack when a wide control leaves too little room for the label.
 
+`IATextField` can report finished user edits once with `editCommitted(value)` and
+publish one on demand with `commitEdit(endGesture)`. It also accepts a leading
+`iconSource`, an undoable Clear action (`showClear`, `clearText`) and your own
+`trailingContent`. Fields that use none of these look and behave as before.
+
 Added `cmake --install` support and a relocatable `find_package(InterActive CONFIG)`
 package with the `InterActive::Foundation`, `InterActive::Controls` and
 `InterActive::Components` targets, public Foundation headers and the QML modules.
