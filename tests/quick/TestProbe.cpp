@@ -15,18 +15,22 @@
 #include <QtMath>
 #include <QMetaProperty>
 #include <QDeadlineTimer>
+#include <QInputMethodEvent>
 #include <QKeyEvent>
 #include <QPointer>
 #include <QProcess>
 #include <QFile>
 #include <QDebug>
 #include <QAccessible>
+#include <QTextCharFormat>
+#include <QValidator>
 #ifdef Q_OS_UNIX
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
 #include "ControlAppearance.h"
 #include "ColorPlaneSurface.h"
+#include "InputComposition.h"
 #ifdef IA_TEST_PLAYGROUND
 #include "PlaygroundState.h"
 #include <QFile>
@@ -41,6 +45,20 @@ bool isInputHostReady(const QQuickWindow *window)
     return window && window->isExposed() && window->isActive()
         && QGuiApplication::focusWindow() == window;
 }
+
+class EmptyAsZero final : public QValidator
+{
+public:
+    using QValidator::QValidator;
+    State validate(QString &input, int &position) const override
+    {
+        if (input.isEmpty()) {
+            input = QStringLiteral("0");
+            position = 1;
+        }
+        return Acceptable;
+    }
+};
 
 class NativeKeyWitness final : public QObject
 {
@@ -292,6 +310,39 @@ bool TestProbe::typeAscii(QQuickItem *hostItem, const QString &text) const
     for (const QChar character : text)
         QTest::keyClick(hostItem->window(), character.toLatin1());
     return true;
+}
+
+bool TestProbe::compose(QQuickItem *item, const QString &preedit, const QString &commit) const
+{
+    if (!item || !item->hasActiveFocus() || !(item->flags() & QQuickItem::ItemAcceptsInputMethod))
+        return false;
+    // Same shape as Qt's Wayland text-input-v3 events, which carry a text format
+    // even with a commit alone and so leave inputMethodComposing set afterwards.
+    QList<QInputMethodEvent::Attribute> attributes;
+    if (!preedit.isEmpty())
+        attributes.emplaceBack(QInputMethodEvent::Cursor, int(preedit.size()), 1);
+    QTextCharFormat format;
+    format.setFontUnderline(true);
+    attributes.emplaceBack(QInputMethodEvent::TextFormat, 0, int(preedit.size()), format);
+    QInputMethodEvent event(preedit, attributes);
+    event.setCommitString(commit);
+    QCoreApplication::sendEvent(item, &event);
+    return true; // Dispatch only; the caller asserts the text outcome.
+}
+
+bool TestProbe::cancelComposition(QQuickItem *item, const QJSValue &reset) const
+{
+    if (!item || !reset.isCallable())
+        return false;
+    bool ran = false;
+    InterActive::InputComposition::cancel(item, [&] { ran = !reset.call().isError(); });
+    return ran;
+}
+
+bool TestProbe::rewriteEmptyAsZero(QQuickItem *field) const
+{
+    return field && field->setProperty("validator",
+        QVariant::fromValue(static_cast<QValidator *>(new EmptyAsZero(field))));
 }
 
 QStringList TestProbe::appearanceProperties(QObject *control) const

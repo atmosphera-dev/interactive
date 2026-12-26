@@ -36,6 +36,7 @@ qt_add_qml_module(interactive_foundation
     RESOURCES
         icons/check.svg icons/minus.svg icons/chevron-down.svg
         icons/chevron-right.svg icons/close.svg icons/search.svg icons/color-wheel.svg
+        icons/reset.svg
 )
 
 set(material_color_utilities_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/material-color-utilities")

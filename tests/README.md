@@ -49,9 +49,18 @@ findings. The native input setup and outcome requirements below remain unchanged
 ## Installed package
 
 `tests/installed` is a separate application that uses only an installed InterActive.
-It loads all three QML modules, types a name, clicks Save, checks the resulting
-control and component state, then changes the accent live and checks the rendered
-button. It prints `InterActive installed consumer: PASS`, or exits nonzero with the
+It loads all three QML modules, then uses QTest mouse and key events to:
+
+- type a name and click Save, checking that the edit is published once, then clear
+  it, undo and finish with Enter;
+- switch a setting off and reset it;
+- have a controlled switch, checkbox, radio button, keyed combo and deferred slider
+  refused, then accepted, checking the application's value and what is shown.
+
+The app then changes the accent directly with `Appearance::setInput` and
+checks that the button paints the new color.
+
+It prints `InterActive installed consumer: PASS`, or exits nonzero with the
 failed check. The main build and hosted CI do not run it.
 
 Run these commands from a Git checkout in the test environment. They test the
@@ -112,6 +121,21 @@ a popup. Pointer-only menu clicks retain their separate path: a native menu can
 legitimately keep its parent's keyboard ownership. `TestProbe.click()` reports
 QTest dispatch only, not activation, native pointer input or a focus outcome.
 The native Space boundary uses the same ownership predicate plus Wayland checks.
+
+## Input method composition
+
+`TestProbe.compose(item, preedit, commit)` sends a `QInputMethodEvent` to the item
+with active focus. It exercises Qt's own preedit and commit handling, but no input
+method or compositor text-input protocol.
+
+## Switch drags
+
+A `TestProbe` press, move and release on a switch's indicator is a drag once the
+move passes Qt's drag distance; a shorter one is a tap. These are QTest mouse and
+touch events, not compositor input. Qt Quick delivers a touch move with the next
+frame and merges it with later ones, so wait for the drag and its position before
+the next step. After a touch `cancel` or a failure, still send `release` so the
+next test starts without a pressed point.
 
 ## Native Space boundary
 

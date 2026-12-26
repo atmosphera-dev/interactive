@@ -12,6 +12,29 @@ Added `labelSize`, `titleSize` and `actionWeight` tokens, `Presentation`
 and `pressedBackgroundColor` on IAButton and IAToolButton. Dialog Discard buttons
 are quiet. Dialog titles follow `titleSize` instead of `headingSize`.
 
+`IASettingsRow` and `IAFieldRow` can mark a changed value, show its default and
+offer a reset (`modified`, `defaultText`, `showReset`, `resetRequested()`), and
+accept an icon, custom help and a trailing action. Added the `icons.reset` token.
+Field help now stays visible above a validation message instead of being replaced,
+labels wrap instead of eliding, and row text is always plain text. Settings rows
+also stack when a wide control leaves too little room for the label.
+
+`IATextField` can report finished user edits once with `editCommitted(value)` and
+publish one on demand with `commitEdit(endGesture)`. It also accepts a leading
+`iconSource`, an undoable Clear action (`showClear`, `clearText`) and your own
+`trailingContent`. Fields that use none of these look and behave as before.
+
+`IASwitch`, `IACheckBox` and `IARadioButton` accept `controlled`: they show the
+application's value and ask for a change with `checkedRequested(value)` (or
+`checkStateRequested(state)`). An ordinary `IAComboBox` does the same by key with
+`keyed`, `selectedKey` and `keyRequested(key)`, and shows `placeholderText` for a
+missing key. `IASlider` gains `commitEdit(endGesture)`, `dragging` and gesture
+signals, and the new `IAValueSlider` is a settings row with a slider and its
+formatted value. Defaults are unchanged.
+
+The playground overview ends with live settings examples: rows with reset, an
+email field with validation and Clear, and a choice to decline changes or resets.
+
 Added `cmake --install` support and a relocatable `find_package(InterActive CONFIG)`
 package with the `InterActive::Foundation`, `InterActive::Controls` and
 `InterActive::Components` targets, public Foundation headers and the QML modules.

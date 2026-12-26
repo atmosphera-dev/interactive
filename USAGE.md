@@ -141,7 +141,7 @@ Window {
             IATextField {
                 Layout.fillWidth: true
                 Accessible.name: nameRow.label
-                Accessible.description: nameRow.message || nameRow.description
+                Accessible.description: nameRow.accessibleDescription
                 validation: nameRow.validation
                 text: root.draftName
                 onTextEdited: root.draftName = text
@@ -167,8 +167,8 @@ Window {
 
 The example saves in memory. In an application, keep the draft separate
 from persisted data and update the saved value when the write succeeds.
-`IAFieldRow` places its children in the editor lane. Its `message` replaces
-`description` while nonempty. Bind the row and field to the same validation
+`IAFieldRow` places its children in the editor lane. Its `message` appears
+below `description`, so the help stays visible with an error. Bind the row and field to the same validation
 result so the explanation and outline agree. IA does not validate your data.
 
 ## Choose a control
@@ -181,7 +181,7 @@ result so the explanation and outline agree. IA does not validate your data.
 | 4 | Choose one value | `IARadioButton` for visible alternatives, `IASegmentedControl` for a short set of peers, or `IAComboBox` for a longer list. |
 | 5 | Change pages | `IATabBar` with `IATabButton` children. Bind a `StackLayout`'s `currentIndex` to the bar's `currentIndex`. |
 | 6 | Select an item | `IAItemDelegate` in a `ListView`. Bind `highlighted` to the selection; use `selectionMark` when the committed choice differs from the navigation highlight. |
-| 7 | Adjust or display a number | `IASlider` for input, `IAProgressBar` for a readout. Set `from`, `to` and `value` in the same units. |
+| 7 | Adjust or display a number | `IASlider` for input, `IAValueSlider` for a setting with a label and formatted value, `IAProgressBar` for a readout. Set `from`, `to` and `value` in the same units. |
 | 8 | Explain an outcome | `IAStatusBanner` for feedback within a populated page. `IAEmptyState` for an empty collection. Set `actionText` and handle `onActionRequested` for a next step. |
 | 9 | Show more actions or request a decision | `IAMenu` for commands, `IAPopup` for custom transient content, `IADialog` for a decision or editing task. |
 
@@ -226,6 +226,196 @@ use `onClicked` with `checked`. For segments, handle `activated(index)`
 and use `setCurrentIndex(index)` when changing selection from code without
 breaking an existing binding. [Segment and switch behavior](docs/appearance.md#segmented-choices-and-switch-rows)
 also covers keyboard navigation and right-to-left layouts.
+
+### Let the application decide
+
+By default a choice changes itself, then reports it. When your application can
+refuse, correct or delay a change, show its value instead:
+
+```qml
+IASwitch {
+    text: qsTr("Always on top")
+    controlled: true
+    checked: settings.alwaysOnTop
+    onCheckedRequested: value => settings.requestAlwaysOnTop(value)
+}
+```
+
+Here `settings` is your own object. A tap, key, drag or accessible action asks
+once. The switch keeps showing `checked` until your value changes, so ignoring a
+request needs no code to undo it.
+
+- `IACheckBox` and `IARadioButton` work the same way. For a `tristate` checkbox,
+  bind `checkState` and handle `onCheckStateRequested`.
+- Bind each radio to the same value, such as `checked: settings.delivery === "daily"`.
+  A selected radio does not ask again. Set `autoExclusive: false` on one that can
+  be turned off, including in a `ButtonGroup` that is not exclusive.
+- Leave `checkable`, and a checkbox's `nextCheckState`, to the control. Read
+  `checked` rather than a switch's `position`, which can keep a refused drag.
+- A checkable `Action` keeps its own state. Use it or `controlled`, not both.
+
+For an ordinary combo, set `keyed`, bind `selectedKey` and handle `onKeyRequested`:
+
+```qml
+IAComboBox {
+    Accessible.name: qsTr("Position")
+    model: [
+        { label: qsTr("Top right"), key: "top-right" },
+        { label: qsTr("Bottom right"), key: "bottom-right" }
+    ]
+    textRole: "label"
+    valueRole: "key"
+    keyed: true
+    selectedKey: settings.position
+    placeholderText: qsTr("Choose a position")
+    onKeyRequested: key => settings.requestPosition(key)
+}
+```
+
+The selection follows its key when rows move or reload. The placeholder shows
+while no row has the key; an empty string is a key like any other. Give every row
+a unique key, and use one type for all keys and `selectedKey`: Qt compares them,
+and can treat values of different types as equal. Do not also assign `currentIndex`
+or `currentValue`.
+
+`onKeyRequested` runs once per choice, even of the row already selected. A choice
+from the popup is reported after the popup has closed, so the handler may replace
+the model; a key press on a closed combo is reported at once. Use its `key`
+argument, not `currentValue`, which still holds your value. Editable combos ignore
+`keyed`.
+
+Keep the request handler tied to the same setting through dismissal. If you
+reuse the combo for another setting in a popup close handler, a pending choice
+can reach the new setting. Use a separate instance for each setting instead.
+
+`IAValueSlider`, from `InterActive.Components`, is a settings row with a slider and
+its value as text:
+
+```qml
+IAValueSlider {
+    Layout.fillWidth: true
+    label: qsTr("Auto-hide after")
+    from: 500
+    to: 5000
+    stepSize: 100
+    live: false
+    value: settings.hideDelay
+    valueText: qsTr("%1 s").arg((previewValue / 1000).toLocaleString(Qt.locale(), "f", 1))
+    onValueRequested: value => settings.requestHideDelay(value)
+}
+```
+
+With `live: false` a drag asks once, on release, and only if it ends at a different
+value than it started from. Keys, and the wheel if you enable it, ask at each step.
+`moved(value)` follows the handle in both modes. A canceled drag returns to your
+value without a request; live changes you already accepted stay. The row's reset
+options work as [described below](#show-changed-settings-and-offer-a-reset). Before
+closing or applying, call `commitEdit(true)` on the row's `focusTarget`, which is
+its slider, to finish a drag. If you switch to live mode during a deferred
+drag, `commitEdit(false)` still reports an unpublished preview until the
+next live change or the end of the drag.
+
+Keep the row and its request handler tied to the same setting during a drag.
+Finish the drag before reusing the row for a different setting. Updating
+the value alone preserves the user's preview and does not cancel the drag.
+
+### Act on a finished text edit
+
+`onTextEdited` runs for every edit: typing, pasting, undo or Clear, but not keys
+that leave the text alone. To save only finished edits, handle `onEditCommitted`
+instead. This row goes in the form's `ColumnLayout`:
+
+```qml
+IAFieldRow {
+    id: folder
+    Layout.fillWidth: true
+    label: qsTr("Download folder")
+    property string path: "Downloads"
+
+    IATextField {
+        id: folderField
+        Layout.fillWidth: true
+        Accessible.name: folder.label
+        text: folder.path
+        showClear: true
+        clearText: qsTr("Clear download folder")
+        onEditCommitted: value => folder.path = value
+    }
+}
+```
+
+- Enter and focus loss publish an edit once. Leaving the field after Enter does
+  not publish it again.
+- Assigning different text to `text`, or calling `clear()`, replaces an edit in
+  progress and is not published. This includes assignments in `onTextEdited`;
+  use `onEditCommitted` to correct a finished value.
+- `insert()`, `remove()`, `undo()` and `redo()` are native edits, even when your
+  code calls them: they emit `textEdited` and are published like typing.
+- Setting or removing `inputMask` can rewrite the text. Qt emits `textEdited` for
+  that too, so `onTextEdited` runs, but the change is not published.
+- Text that `validator` or `inputMask` does not accept yet, or that is still being
+  composed with an input method, stays pending. `validation` only changes the look.
+- Before closing, navigating or applying, call `folderField.commitEdit(true)`. It
+  returns `true` when nothing is left unpublished. On `false`, keep the editor
+  open: the draft is unfinished, or your handler started another edit.
+- `commitEdit` reports on the user's edit, not on your data. Invalid text that your
+  application supplied is not a pending edit, so before applying check
+  `folderField.acceptableInput` as well.
+
+`showClear` adds an undoable Clear, and `iconSource` a leading icon. Put your own
+actions, such as Reveal for a password, in `trailingContent`. Set
+`focusPolicy: Qt.NoFocus` on them, or pressing one takes focus and finishes the
+edit.
+
+### Show changed settings and offer a reset
+
+`IASettingsRow` and `IAFieldRow` can mark a changed value and offer to reset
+it. The row only asks: your application restores the value and decides when
+the setting counts as modified. This row goes in the form's `ColumnLayout`:
+
+```qml
+IASettingsRow {
+    id: alerts
+    Layout.fillWidth: true
+    label: qsTr("Always on top")
+    description: qsTr("Display above fullscreen windows.")
+    property bool value: true
+
+    modified: value !== true
+    showReset: true
+    defaultText: qsTr("Default: on")
+    focusTarget: alertsSwitch
+    onResetRequested: value = true
+
+    IASwitch {
+        id: alertsSwitch
+        Accessible.name: alerts.label
+        Accessible.description: alerts.accessibleDescription
+        checked: alerts.value
+        onClicked: alerts.value = checked
+    }
+}
+```
+
+- `modified` shows a dot beside the label and, with `showReset`, the reset
+  action. Keep `showReset` set for a resettable setting so its lane stays
+  reserved and the editor doesn't move.
+- `defaultText` is the whole tooltip, already translated. It appears for the
+  reset action, and for the label or a keyboard-focused `focusTarget` while
+  there is nothing to reset.
+- Leave the value alone to refuse a reset. The marker, action and focus stay.
+  To answer later, update the value when your operation completes.
+- `focusTarget` receives focus when the action disappears while focused. Focus
+  that has already moved elsewhere is left there.
+- `accessibleDescription` combines help, default and validation for the editor.
+  `resetText` replaces the accessible name "Reset <label>".
+
+Both rows also take an `iconSource`, `descriptionContent` in place of plain
+help, and `trailingContent` for your own action. Keep `description` set with
+custom content: it still supplies the accessible text.
+
+To try these rows, open the playground and scroll to **On-Screen Display**. The
+**Choice handling** options there make the example decline changes or resets.
 
 ### Distinguish actions from validation
 
@@ -363,7 +553,9 @@ the [playground picker adapter](examples/playground/PaletteColorPicker.qml).
 - Let layouts allocate width and controls report their implicit height.
   Use `IA.Appearance.metrics.spacingS` or `spacingL` for gaps. A fixed
   32 px height can clip larger fonts and touch targets.
-- Let `IASettingsRow` stack the control below its label at narrow widths.
+- Let `IASettingsRow` stack the control below its label at narrow widths, or
+  when a wide editor leaves too little room for the text. Set `stacked` to
+  choose yourself.
   For long forms, put the layout in an `IAScrollView` with a bounded
   viewport. Keep the same editors alive across reflow and theme changes.
 - Give unlabeled controls an `Accessible.name`. Keep native keyboard and

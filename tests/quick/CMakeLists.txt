@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 qt_add_executable(interactive_quick_tests runner.cpp ../shared/TestTraceSetup.h ../shared/TestTraceSetup.cpp)
 set_target_properties(interactive_quick_tests PROPERTIES OUTPUT_NAME interactive-quick-tests)
-target_include_directories(interactive_quick_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../shared")
+target_include_directories(interactive_quick_tests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../shared" "${PROJECT_SOURCE_DIR}/src/controls")
 target_link_libraries(interactive_quick_tests PRIVATE
     InterActive::Foundation InterActive::Controls InterActive::Components Qt6::QuickTest Qt6::Quick Qt6::Gui Qt6::Test)
 qt_add_qml_module(interactive_quick_tests
     URI InterActive.Tests
     DEPENDENCIES QtQuick
-    SOURCES TestProbe.h TestProbe.cpp DocumentProbe.h DocumentProbe.cpp
+    SOURCES TestProbe.h TestProbe.cpp DocumentProbe.h DocumentProbe.cpp KeyedModelFixture.h
     QML_FILES
         qml/MixedFixture.qml
         qml/PopupFixture.qml
@@ -26,6 +27,11 @@ qt_add_qml_module(interactive_quick_tests
         qml/tst_popups.qml
         qml/tst_dialog_header.qml
         qml/tst_status_banner.qml
+        qml/tst_settings_rows.qml
+        qml/tst_text_field.qml
+        qml/tst_controlled_choices.qml
+        qml/tst_keyed_combo.qml
+        qml/tst_value_slider.qml
         qml/tst_popup_direction.qml
         qml/tst_dialogbuttonbox.qml
         qml/tst_icons.qml
@@ -82,6 +88,21 @@ set_tests_properties(interactive.dialog-header PROPERTIES RUN_SERIAL TRUE TIMEOU
 add_test(NAME interactive.status-banner COMMAND interactive_quick_tests
     -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_status_banner.qml" -maxwarnings 0)
 set_tests_properties(interactive.status-banner PROPERTIES RUN_SERIAL TRUE TIMEOUT 180 LABELS interactive-overview)
+add_test(NAME interactive.settings-rows COMMAND interactive_quick_tests
+    -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_settings_rows.qml" -maxwarnings 0)
+set_tests_properties(interactive.settings-rows PROPERTIES RUN_SERIAL TRUE TIMEOUT 180 LABELS interactive-overview)
+add_test(NAME interactive.text-field COMMAND interactive_quick_tests
+    -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_text_field.qml" -maxwarnings 0)
+set_tests_properties(interactive.text-field PROPERTIES RUN_SERIAL TRUE TIMEOUT 180 LABELS interactive-overview)
+add_test(NAME interactive.controlled-choices COMMAND interactive_quick_tests
+    -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_controlled_choices.qml" -maxwarnings 0)
+set_tests_properties(interactive.controlled-choices PROPERTIES RUN_SERIAL TRUE TIMEOUT 180 LABELS interactive-overview)
+add_test(NAME interactive.keyed-combo COMMAND interactive_quick_tests
+    -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_keyed_combo.qml" -maxwarnings 0)
+set_tests_properties(interactive.keyed-combo PROPERTIES RUN_SERIAL TRUE TIMEOUT 180 LABELS interactive-overview)
+add_test(NAME interactive.value-slider COMMAND interactive_quick_tests
+    -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_value_slider.qml" -maxwarnings 0)
+set_tests_properties(interactive.value-slider PROPERTIES RUN_SERIAL TRUE TIMEOUT 180 LABELS interactive-overview)
 add_test(NAME interactive.popup-direction COMMAND interactive_quick_tests
     -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_popup_direction.qml" -maxwarnings 0)
 set_tests_properties(interactive.popup-direction PROPERTIES LABELS interactive-overview TIMEOUT 180 RUN_SERIAL TRUE)
@@ -111,7 +132,8 @@ target_compile_definitions(interactive_quick_tests PRIVATE
 if(INTERACTIVE_BUILD_PLAYGROUND)
     target_compile_definitions(interactive_quick_tests PRIVATE IA_TEST_PLAYGROUND=1)
     target_link_libraries(interactive_quick_tests PRIVATE interactive_playground_scene InterActive::Components)
-    qt_target_qml_sources(interactive_quick_tests QML_FILES qml/tst_playground.qml qml/tst_appearance_capture.qml)
+    qt_target_qml_sources(interactive_quick_tests QML_FILES
+        qml/tst_playground.qml qml/tst_appearance_capture.qml qml/tst_settings_examples.qml qml/tst_settings_capture.qml)
     add_test(NAME interactive.playground COMMAND interactive_quick_tests
         -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_playground.qml")
     set_tests_properties(interactive.playground PROPERTIES LABELS interactive-overview TIMEOUT 180)
@@ -119,4 +141,10 @@ if(INTERACTIVE_BUILD_PLAYGROUND)
     add_test(NAME interactive.appearance-capture COMMAND interactive_quick_tests
         -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_appearance_capture.qml")
     set_tests_properties(interactive.appearance-capture PROPERTIES LABELS interactive-appearance-capture TIMEOUT 180 RUN_SERIAL TRUE)
+    add_test(NAME interactive.settings-examples COMMAND interactive_quick_tests
+        -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_settings_examples.qml" -maxwarnings 0)
+    set_tests_properties(interactive.settings-examples PROPERTIES LABELS interactive-overview TIMEOUT 180 RUN_SERIAL TRUE)
+    add_test(NAME interactive.settings-capture COMMAND interactive_quick_tests
+        -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_settings_capture.qml" -maxwarnings 0)
+    set_tests_properties(interactive.settings-capture PROPERTIES LABELS interactive-settings-capture TIMEOUT 300 RUN_SERIAL TRUE)
 endif()

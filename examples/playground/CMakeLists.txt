@@ -9,9 +9,9 @@ qt_add_qml_module(interactive_playground_scene SHARED
     SOURCES PlaygroundState.h PlaygroundState.cpp AppearanceTraceController.h AppearanceTraceController.cpp
         PaletteSampleWriter.h PaletteSampleWriter.cpp PaletteSampleHistory.h PaletteSampleHistory.cpp
     QML_FILES Main.qml FoundationsPage.qml AppearanceToolbar.qml AppearanceEditor.qml PaletteColorPicker.qml AccentPaletteMenu.qml
-        Specimen.qml GalleryLabel.qml
+        Specimen.qml GalleryLabel.qml SettingsExamples.qml
     RESOURCES icons/sun.svg icons/moon.svg icons/sliders.svg
-        icons/edit.svg icons/folder.svg icons/pin.svg icons/remove.svg icons/restore.svg
+        icons/edit.svg icons/folder.svg icons/pin.svg icons/remove.svg icons/restore.svg icons/mail.svg
 )
 include(GenerateExportHeader)
 generate_export_header(interactive_playground_scene)

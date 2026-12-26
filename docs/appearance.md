@@ -37,6 +37,25 @@ have identical outer dimensions. In touch density the outer height is at least
 region. Native sample/custom buttons have separate focus, accessible names and
 hit regions; square circle corners remain sample territory.
 
+## Text Field
+
+`IATextField` is the native Qt text field. `iconSource` adds a leading icon in the
+text color. `showClear` reserves a trailing lane for Clear, which is hidden while
+the field is empty, disabled or read-only; the text does not shift as it comes and
+goes. `trailingContent` holds the caller's own actions at their natural size; a
+taller action makes the field taller. Give a tool button `focusWidth` insets, as
+Clear does, to keep its hover fill inside the outline.
+The lanes set the default `leftPadding` and `rightPadding` and mirror with the
+field, so text, placeholder and selection stay between them. A field without these
+options keeps its previous size and padding.
+
+Clear is one user edit: it emits `textEdited` once, undoes in one step, discards an
+unfinished composition and keeps or takes focus. It is not a tab stop. `clearText`
+is its accessible name.
+
+`editCommitted(value)` and `commitEdit(endGesture)` report finished edits. See
+[acting on a finished edit](../USAGE.md#act-on-a-finished-text-edit).
+
 ## Combo Box
 
 `IAComboBox` retains Qt's model, textRole/valueRole, currentIndex/currentValue,
@@ -64,6 +83,12 @@ typography forwards explicitly; popup/delegate color overrides remain local to
 those controls rather than inheriting the field's surface. The navigation row uses
 the exact accent of a menu highlight; a trailing check marks the committed value.
 
+With `keyed`, the application owns the selection of an ordinary combo:
+`selectedKey` is its input and `keyRequested(key)` the user's proposal. A missing
+key shows `placeholderText` in the placeholder color. A model refresh that
+replaces the highlighted row closes the popup without a request. See
+[letting the application decide](../USAGE.md#let-the-application-decide).
+
 ## Status Banner
 
 `IAStatusBanner` retains `title`, `message` and `validation`. Optional `iconName`
@@ -74,6 +99,26 @@ and action inputs reserve no layout space. The icon, text column and action
 share one centerline; titles/actions elide on one line while messages may wrap.
 Message-only callers and existing validation surface/text roles are retained.
 `Presentation.Valid` adds the quiet success surface and text, also as a field outline.
+
+## Settings And Field Rows
+
+`IASettingsRow` and `IAFieldRow` share one internal layout. A settings row puts
+help under the label and its control beside or below them. A field row puts the
+editor under an emphasized label, then help, then the validation message. Only
+the message takes the validation color. Labels, help and messages are plain text
+and wrap; empty parts take no space.
+
+A settings row stacks below 300 px, or when the control's natural width leaves
+less than half the row (or the text's own width, if smaller) for the label.
+An explicit `stacked` value wins. Reflow keeps the same editor.
+
+`modified` shows an `accentText` dot beside the label. `showReset` reserves one
+tool button at the trailing edge, visible and in the tab order only while the
+value is modified. `resetRequested()` reports user activation only; the caller
+owns the value. See [offering a reset](../USAGE.md#show-changed-settings-and-offer-a-reset).
+
+`IAValueSlider` is a settings row with an `IASlider` and a readout. The readout
+reserves room for both ends of the range, so the track does not move with the text.
 
 ## Application Input
 
@@ -546,11 +591,11 @@ is separate from color-only updates; IA does not introduce a workaround for it.
 | 6 | `motion.disabledOpacity` | 1 | qreal `[0, 1]` |
 | 7 | `motion.pressInsetOpacity` | 0.16 | qreal `[0, 1]` |
 | 8 | `icons.strokeWidth` | 1.5 logical px | qreal `[0.25, 16]` |
-| 9 | `icons.check`, `minus`, `chevronDown`, `chevronRight`, `close`, `search` | QUrl values below | Absolute asset URL |
+| 9 | `icons.check`, `minus`, `chevronDown`, `chevronRight`, `close`, `search`, `reset` | QUrl values below | Absolute asset URL |
 
 Icon URLs default to `qrc:/qt/qml/InterActive/Foundation/icons/` followed by
 `check.svg`, `minus.svg`, `chevron-down.svg`, `chevron-right.svg`, `close.svg`,
-and `search.svg`, respectively. Resource authors must register these exact paths.
+`search.svg` and `reset.svg`, respectively. Resource authors must register these exact paths.
 Foundation's C++ resolver does not load or verify assets. Overrides accept QUrl
 or string values using `qrc`, `file`, `https`, `http`, or `data`; relative URLs are
 rejected to avoid caller-dependent resolution. Token presence is not proof of
@@ -877,6 +922,13 @@ The shared choice lane keeps one logical horizontal anchor and mirrors its edge.
 Live direction and Leading/Trailing changes never transiently set opposing anchors,
 so check, radio and switch indicators retain natural dimensions. Switch thumb
 direction remains Qt's `visualPosition`, without a second mirror.
+
+With `controlled`, `IASwitch`, `IACheckBox` and `IARadioButton` draw the
+application's value and report a proposal through `checkedRequested(value)`, or
+`checkStateRequested(state)` for a tristate checkbox. A switch thumb follows the
+pointer during a drag and otherwise sits at the application's value. Input,
+focus, radio groups and accessible roles stay native. See
+[letting the application decide](../USAGE.md#let-the-application-decide).
 
 `IAMenuSeparator` and `IAToolSeparator` retain `foregroundColor`,
 `appearanceDiagnostics` and `resetAppearance()`, but use the sparse Foundation

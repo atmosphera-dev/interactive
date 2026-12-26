@@ -146,7 +146,8 @@ inline constexpr double SelectionTint = 0.21;
     X(chevronDown, "chevron-down.svg") \
     X(chevronRight, "chevron-right.svg") \
     X(close, "close.svg") \
-    X(search, "search.svg")
+    X(search, "search.svg") \
+    X(reset, "reset.svg")
 
 // The public facade and its private indexed records use one property order.
 #define IA_CONTROL_COLOR_PROPERTIES(X) \

@@ -39,6 +39,8 @@ Item {
             contents.push(editDialog.contentItem);
         if (deliveryCombo.popup.opened)
             contents.push(deliveryCombo.popup.contentItem);
+        if (settingsExamples.openPopupContent)
+            contents.push(settingsExamples.openPopupContent);
         return contents;
     }
 
@@ -774,6 +776,14 @@ Item {
                                 }
                             }
                         }
+                }
+                SettingsExamples {
+                    id: settingsExamples
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    columns: root.columnCount
+                    columnSpacing: root.gutter
+                    windowPopups: root.windowPopups
                 }
             }
         }

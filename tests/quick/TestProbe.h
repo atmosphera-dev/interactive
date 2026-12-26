@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include <QColor>
+#include <QJSValue>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QtQml/qqmlregistration.h>
@@ -39,6 +40,11 @@ public:
     Q_INVOKABLE bool nativeKeyHostReady(QQuickItem *hostItem) const;
     Q_INVOKABLE bool nativeKeyClick(QQuickItem *hostItem, int key) const;
     Q_INVOKABLE bool typeAscii(QQuickItem *hostItem, const QString &text) const;
+    Q_INVOKABLE bool compose(QQuickItem *item, const QString &preedit, const QString &commit = {}) const;
+    // Runs the product cancellation with reset standing in for the input method.
+    Q_INVOKABLE bool cancelComposition(QQuickItem *item, const QJSValue &reset) const;
+    // QML validators only accept or refuse text; this one also rewrites it.
+    Q_INVOKABLE bool rewriteEmptyAsZero(QQuickItem *field) const;
     Q_INVOKABLE QStringList appearanceProperties(QObject *control) const;
     Q_INVOKABLE QVariantMap accessibleState(QQuickItem *item) const;
     Q_INVOKABLE bool accessibleAction(QQuickItem *item, const QString &action) const;

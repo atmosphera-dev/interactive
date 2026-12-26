@@ -18,7 +18,32 @@ T.Slider {
     property alias controlRadius: appearance.controlRadius
     property alias minimumHeight: appearance.minimumHeight
     readonly property alias appearanceDiagnostics: appearance.diagnostics
+    // A pointer drag, unlike pressed, which a held arrow key sets as well.
+    readonly property alias dragging: gesture.active
+    // Whether movement is already published. A composition that defers its own
+    // requests keeps the native slider live and turns this off.
+    property bool publishesLive: live
+    // The pointer is still down after commitEdit(true); its movement is ignored.
+    readonly property alias gestureSettled: gesture.settled
+    signal gestureStarted()
+    signal gestureFinished()
+    signal gestureCanceled()
+
     function resetAppearance(): void { appearance.resetOverrides(); }
+    // Returns whether nothing is left unpublished. Only endGesture ends a drag.
+    function commitEdit(endGesture: bool): bool {
+        if (endGesture)
+            gesture.finish();
+        return !gesture.active || (publishesLive && !gesture.isBehind());
+    }
+    SliderGesture {
+        id: gesture
+        slider: control
+        snapsOnRelease: control.snapMode === T.Slider.SnapOnRelease
+        onStarted: control.gestureStarted()
+        onFinished: control.gestureFinished()
+        onCanceled: control.gestureCanceled()
+    }
     IA.ControlAppearance {
         id: appearance
         source: IA.Appearance
