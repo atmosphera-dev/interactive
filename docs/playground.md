@@ -135,7 +135,7 @@ rendered frames must be reviewed together; compilation is not interaction proof.
 The main outputs are `build/bin/interactive-playground`,
 `build/bin/interactive-appearance-tests`, `build/bin/interactive-appearance-trace-tests`, `build/bin/interactive-playground-calibration-tests`, and `build/bin/interactive-quick-tests`.
 These tests establish their asserted outcomes, not completion of the remaining
-control pool, installed-consumer proof, accessibility, or final visual review.
+control pool, accessibility, or final visual review.
 
 ## Performance Gates
 

@@ -46,6 +46,54 @@ readiness and Playground runtime outcomes remain in `interactive-dev` on
 `ark.home`. Hosted success neither resolves nor waives existing crash/readiness
 findings. The native input setup and outcome requirements below remain unchanged.
 
+## Installed package
+
+`tests/installed` is a separate application that uses only an installed InterActive.
+It loads all three QML modules, types a name, clicks Save, checks the resulting
+control and component state, then changes the accent live and checks the rendered
+button. It prints `InterActive installed consumer: PASS`, or exits nonzero with the
+failed check. The main build and hosted CI do not run it.
+
+Run these commands from a Git checkout in the test environment. They test the
+committed tree in a new directory each time, and delete that copy's source and
+build before the application is configured:
+
+```sh
+(
+set -eu
+mkdir -p build
+run=$(mktemp -d "$PWD/build/package-check.XXXXXX")
+export TMPDIR="$run/tmp"
+mkdir "$TMPDIR" "$run/source"
+git archive --output="$run/source.tar" HEAD
+tar -xf "$run/source.tar" -C "$run/source"
+cmake -S "$run/source" -B "$run/library" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DINTERACTIVE_BUILD_PLAYGROUND=OFF -DINTERACTIVE_BUILD_TESTS=OFF \
+  -DINTERACTIVE_INSTALL_QMLDIR=share/interactive/qml
+cmake --build "$run/library" --parallel 4
+cmake --install "$run/library" --prefix "$run/stage"
+mv "$run/stage" "$run/package"
+cp -R "$run/source/tests/installed" "$run/consumer"
+rm -rf "$run/source" "$run/library"
+cmake -S "$run/consumer" -B "$run/app" -G Ninja \
+  -DCMAKE_PREFIX_PATH="$run/package" \
+  -DCONSUMER_EXPECTED_QML_PATH="$run/package/share/interactive/qml"
+cmake --build "$run/app" --parallel 4
+env -u QML_IMPORT_PATH -u QML2_IMPORT_PATH -u LD_LIBRARY_PATH \
+  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+  "$run/app/installed_consumer"
+)
+```
+
+The QML directory here differs from Qt's on purpose: the consumer fails at
+configure time if the package reports a directory without its own modules. CMake
+3.29 and older handle nested packages differently from newer versions, so check
+one of each after changing the package files.
+
+For a system install in Qt's own QML directory, omit `CMAKE_PREFIX_PATH` and
+configure the consumer with `-DCONSUMER_ADD_IMPORT_PATH=OFF`. The software renderer
+proves package use, not native rendering or input.
+
 ## Input-host ownership
 
 `TestProbe.inputHostReady(item)` requires an exposed, active host equal to

@@ -24,6 +24,47 @@ page, Foundations; the planned controls and pages are listed in
 See [architecture](docs/ARCHITECTURE.md), [appearance](docs/appearance.md), and
 [verification / automation](docs/playground.md) for the contracts.
 
+## Install The Library
+
+Build and install without the playground and tests:
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_INSTALL_PREFIX="$HOME/.local/interactive" \
+  -DINTERACTIVE_BUILD_PLAYGROUND=OFF -DINTERACTIVE_BUILD_TESTS=OFF
+cmake --build build --parallel 4
+cmake --install build
+```
+
+In the application, pass that prefix in `CMAKE_PREFIX_PATH` and link the targets:
+
+```cmake
+find_package(InterActive CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE
+    InterActive::Foundation InterActive::Controls InterActive::Components)
+```
+
+`InterActive_QML_IMPORT_PATH` is the installed QML directory. Add it to the engine
+for a custom prefix; see [the usage guide](USAGE.md#use-an-installed-package).
+The installed directory can be moved as a whole.
+
+| # | Installed content | Default location under the prefix |
+|---|---|---|
+| 1 | Three shared libraries | `<libdir>` |
+| 2 | QML modules and plugins | `<libdir>/qt6/qml/InterActive` |
+| 3 | Public Foundation headers | `include/InterActive/Foundation` |
+| 4 | CMake package | `<libdir>/cmake/InterActive` |
+
+For a system package use `-DCMAKE_INSTALL_PREFIX=/usr` and stage with
+`DESTDIR="$pkgdir" cmake --install build`. If the distribution's Qt keeps QML
+modules elsewhere, set `INTERACTIVE_INSTALL_QMLDIR` to that directory relative to
+the prefix; it must stay inside the prefix. `INTERACTIVE_INSTALL` turns the install rules on or off; it defaults
+to OFF when InterActive is a subproject. The playground and tests are never installed.
+
+There is no stable API or ABI yet: the libraries have no versioned SONAME, and a
+version passed to `find_package` must match exactly. Rebuild applications after
+updating InterActive.
+
 ## Use From Source
 
 Use a source checkout or unpacked source archive as a subdirectory of an existing
@@ -61,9 +102,9 @@ Keep the matching Qt libraries, plugins and QtQuick.Shapes module available.
 
 The recorded Qt 6.12.0 source-consumer run on 2026-11-15 built without
 QtTest/QuickTest/Playground and observed `Count: 1` plus application/editor color
-`#234567` on a subsequent rendered frame. That is build-tree consumption proof,
-not installed-package or relocation proof. `cmake --install` integration,
-exported targets and `find_package(InterActive)` support are not implemented.
+`#234567` on a subsequent rendered frame. That is build-tree consumption proof;
+the [installed-package check](tests/README.md#installed-package) covers installation
+and relocation.
 
 ## Appearance
 
@@ -299,7 +340,7 @@ requirements, and the distinction between automated results and visual review.
 ## Known Limits
 
 This 0.1.1 source preview has no stable API, complete control/gallery coverage,
-install/export/package configuration, or AT-SPI/Orca proof. See
+or AT-SPI/Orca proof. See
 [control coverage](docs/control-coverage.md) for the outstanding work and
 [CHANGELOG](CHANGELOG.md) for the history-derived release notes.
 

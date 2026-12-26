@@ -15,13 +15,45 @@ ordinary Qt controls keep their own style.
 
 This guide covers the source tree on `main`. The API is still in preview.
 Pin the revision you build against and check the [changelog](CHANGELOG.md)
-before upgrading. The current integration uses `add_subdirectory()`; there
-is no installed `find_package(InterActive)` package yet.
+before upgrading. Use an [installed package](#use-an-installed-package) or
+[build from the source tree](#build-from-the-source-tree).
 
 Use CMake 3.21+, C++17 and Qt 6.12.0+ with Core, Gui, Qml, Quick,
 QuickControls2, Svg and ShaderTools. Keep the matching Qt plugins and
 `QtQuick.Shapes` available at runtime. See [build requirements](README.md#build-and-test)
 for SDK selection and the optional test dependencies.
+
+### Use an installed package
+
+[Install the library](README.md#install-the-library), then add this after Qt
+setup and creation of the `my_app` executable:
+
+```cmake
+find_package(InterActive CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick
+    InterActive::Foundation InterActive::Controls InterActive::Components)
+```
+
+A system package in Qt's own QML directory needs nothing else. For a custom
+prefix, configure your application with `-DCMAKE_PREFIX_PATH=<prefix>` and give
+the engine the package's QML directory:
+
+```cmake
+target_compile_definitions(my_app PRIVATE
+    "INTERACTIVE_QML_ROOT=\"${InterActive_QML_IMPORT_PATH}\"")
+```
+
+```cpp
+QQmlApplicationEngine engine;
+engine.addImportPath(QStringLiteral(INTERACTIVE_QML_ROOT));
+```
+
+Also pass `IMPORT_PATH "${InterActive_QML_IMPORT_PATH}"` to `qt_add_qml_module()`
+so QML tooling finds the modules. [tests/installed](tests/installed) is a
+complete small application built this way.
+
+### Build from the source tree
 
 Place the complete source tree in `vendor/interactive`. In your application's
 `CMakeLists.txt`, after Qt setup and creation of the `my_app` executable:
@@ -352,7 +384,7 @@ for the underlying behavior.
 
 | # | Symptom | Check |
 |---|---|---|
-| 1 | `module "InterActive" is not installed` | Build the library and add the generated `qml` directory to the engine **before** loading QML. Point at the parent of `InterActive`, not `src/controls`. |
+| 1 | `module "InterActive" is not installed` | Add the generated `qml` directory, or `InterActive_QML_IMPORT_PATH` for an installed package, to the engine **before** loading QML. Point at the parent of `InterActive`, not `src/controls`. |
 | 2 | A type is unknown | Check the [module imports](#add-the-library) and [implemented controls](docs/control-coverage.md). For example, `IAFieldRow` needs `InterActive.Components`. |
 | 3 | A theme update loses other preferences | Send a complete replacement map from one writer. Check `IA.Appearance.diagnostics`; a rejected envelope leaves the previous snapshot active. |
 | 4 | One control ignores a new color | Check explicit overrides and `appearanceDiagnostics` on that control. Clear the override to follow the current profile. |

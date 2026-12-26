@@ -16,3 +16,7 @@ add_library(InterActive::Components ALIAS interactive_components)
 set_target_properties(interactive_components PROPERTIES EXPORT_NAME Components)
 target_link_libraries(interactive_components PUBLIC Qt6::Quick
     PRIVATE InterActive::Controls InterActive::Foundation)
+
+if(INTERACTIVE_INSTALL)
+    interactive_install_qml_module(interactive_components)
+endif()

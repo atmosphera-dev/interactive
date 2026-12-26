@@ -126,8 +126,8 @@ appearance->setInput({{"scheme", "dark"}});
 Link the backing target `InterActive::Foundation` and make the QML module root
 available to the engine. All C++ Foundation types are in namespace `InterActive`.
 Build-tree public include directories contain both source headers and the
-generated `interactive_foundation_export.h`. Installation/export integration is
-separate from the initial Foundation target.
+generated `interactive_foundation_export.h`. An installed package provides the
+same headers, without the private `_p.h` ones, through the same target.
 
 The Foundation module declares `DEPENDENCIES QtQuick` in `qt_add_qml_module`.
 Although QColor and QFont are C++ QtGui types, their QML `color` and `font`

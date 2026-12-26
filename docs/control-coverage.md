@@ -44,7 +44,7 @@ IACheckDelegate, IARadioDelegate, IASwitchDelegate,
 IAScrollIndicator, IARangeSlider, IABusyIndicator, IAApplicationWindow,
 IAPage, IAGroupBox, IAMenuBar, IAMenuBarItem and the attached-tooltip helper.
 Also planned: the five further gallery pages (Actions, Forms, Values, Lists,
-Overlays), a relocated installed-consumer proof, full verification on a current
+Overlays), full verification on a current
 Qt release, and accessibility checks. The newer exact Qt 6.12.0 lane supplies
 scoped native evidence, not that outstanding broad verification. Hosted CI is
 limited to build, QML lint and three headless unit suites, as described in
