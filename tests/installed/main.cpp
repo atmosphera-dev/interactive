@@ -24,12 +24,25 @@ QPoint centerOf(const QQuickItem *item)
     return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
 }
 
-QImage grabItem(QQuickWindow *window, const QQuickItem *item)
+// Compare painted pixels near the top and bottom of a button's fill, inside its
+// border and corners and clear of the centered label.
+bool rendersFill(QQuickWindow *window, const QQuickItem *button, const QColor &expected)
 {
     const QImage image = window->grabWindow();
-    const QRectF bounds = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
-    const qreal dpr = image.devicePixelRatio();
-    return image.copy(QRectF(bounds.topLeft() * dpr, bounds.size() * dpr).toRect());
+    for (const qreal y : { 3.0, button->height() - 4 }) {
+        const QPoint pixel = (button->mapToScene(QPointF(12, y)) * image.devicePixelRatio()).toPoint();
+        if (!image.valid(pixel) || image.pixelColor(pixel).rgb() != expected.rgb())
+            return false;
+    }
+    return true;
+}
+
+bool moveToRest(QQuickWindow *window, const QQuickItem *button)
+{
+    QTest::mouseMove(window, QPoint(window->width() - 2, window->height() - 2));
+    return QTest::qWaitFor([button] {
+        return !button->property("hovered").toBool() && !button->property("down").toBool();
+    });
 }
 
 bool verifySaveForm(QQuickWindow *window)
@@ -63,16 +76,16 @@ bool verifyLiveAccent(QQuickWindow *window, InterActive::Appearance *appearance)
 {
     auto *button = window->findChild<QQuickItem *>("saveButton");
     const QColor accent("#8657b8");
-    const QImage before = grabItem(window, button);
-    bool ok = check(!before.isNull(), "the button renders");
-    ok &= check(button->property("backgroundColor").value<QColor>() != accent,
-                "the button starts with the default accent");
+    const QColor initial = button->property("backgroundColor").value<QColor>();
+    bool ok = check(moveToRest(window, button), "the button returns to rest");
+    ok &= check(initial != accent, "the button starts with the default accent");
+    ok &= check(rendersFill(window, button, initial), "the button paints the default accent");
 
     appearance->setInput({ { "tokens", QVariantMap { { "colors", QVariantMap { { "accent", "#8657b8" } } } } } });
     ok &= check(appearance->diagnostics().isEmpty(), "the accent input is accepted");
     ok &= check(button->property("backgroundColor").value<QColor>() == accent,
                 "the live button follows the new accent");
-    ok &= check(grabItem(window, button) != before, "the rendered button changes with the accent");
+    ok &= check(rendersFill(window, button, accent), "the button paints the new accent");
     ok &= check(window->property("savedName") == "ava", "the accent change keeps application state");
     return ok;
 }

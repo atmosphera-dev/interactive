@@ -22,10 +22,14 @@ include(GNUInstallDirs)
 if(INTERACTIVE_INSTALL)
     set(INTERACTIVE_INSTALL_QMLDIR "${CMAKE_INSTALL_LIBDIR}/qt6/qml" CACHE STRING
         "QML module directory, relative to the install prefix")
-    if(IS_ABSOLUTE "${INTERACTIVE_INSTALL_QMLDIR}")
-        message(FATAL_ERROR "INTERACTIVE_INSTALL_QMLDIR must be relative to the install prefix")
-    endif()
     include(cmake/InterActiveInstallQmlModule.cmake)
+    interactive_normalize_install_qmldir("${INTERACTIVE_INSTALL_QMLDIR}" qmldir qmldir_error)
+    if(qmldir_error)
+        message(FATAL_ERROR
+            "INTERACTIVE_INSTALL_QMLDIR ${qmldir_error}: \"${INTERACTIVE_INSTALL_QMLDIR}\"")
+    endif()
+    # The rest of the build uses the normalized path; the cache keeps the given one.
+    set(INTERACTIVE_INSTALL_QMLDIR "${qmldir}")
 endif()
 
 add_subdirectory(src/foundation)

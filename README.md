@@ -58,7 +58,7 @@ The installed directory can be moved as a whole.
 For a system package use `-DCMAKE_INSTALL_PREFIX=/usr` and stage with
 `DESTDIR="$pkgdir" cmake --install build`. If the distribution's Qt keeps QML
 modules elsewhere, set `INTERACTIVE_INSTALL_QMLDIR` to that directory relative to
-the prefix. `INTERACTIVE_INSTALL` turns the install rules on or off; it defaults
+the prefix; it must stay inside the prefix. `INTERACTIVE_INSTALL` turns the install rules on or off; it defaults
 to OFF when InterActive is a subproject. The playground and tests are never installed.
 
 There is no stable API or ABI yet: the libraries have no versioned SONAME, and a

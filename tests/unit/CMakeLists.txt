@@ -6,6 +6,9 @@ target_link_libraries(interactive_color_edit_state_tests PRIVATE Qt6::Test Qt6::
 set_target_properties(interactive_color_edit_state_tests PROPERTIES OUTPUT_NAME interactive-color-edit-state-tests)
 add_test(NAME interactive.color-edit-state COMMAND interactive_color_edit_state_tests)
 set_tests_properties(interactive.color-edit-state PROPERTIES LABELS interactive-overview TIMEOUT 180)
+add_test(NAME interactive.install-qmldir
+    COMMAND ${CMAKE_COMMAND} -P "${CMAKE_CURRENT_SOURCE_DIR}/tst_install_qmldir.cmake")
+set_tests_properties(interactive.install-qmldir PROPERTIES LABELS interactive-overview TIMEOUT 180)
 qt_add_executable(interactive_appearance_tests tst_appearance.cpp ../shared/TestTraceSetup.h ../shared/TestTraceSetup.cpp)
 target_link_libraries(interactive_appearance_tests PRIVATE
     InterActive::Foundation Qt6::Test Qt6::Gui Qt6::Qml

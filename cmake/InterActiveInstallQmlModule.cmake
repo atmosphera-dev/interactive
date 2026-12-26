@@ -1,5 +1,21 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
+# Normalize a QML directory given relative to the install prefix. error_var is empty
+# when the directory is usable, otherwise it says why it is not.
+function(interactive_normalize_install_qmldir path result_var error_var)
+    set(error "")
+    cmake_path(SET normalized NORMALIZE "${path}")
+    if(path STREQUAL "")
+        set(error "must not be empty")
+    elseif(IS_ABSOLUTE "${path}")
+        set(error "must be relative to the install prefix")
+    elseif(normalized MATCHES "^\\.\\.(/|$)")
+        set(error "must stay inside the install prefix")
+    endif()
+    set(${result_var} "${normalized}" PARENT_SCOPE)
+    set(${error_var} "${error}" PARENT_SCOPE)
+endfunction()
+
 # Install a QML module's backing library, plugin, metadata and source files, and
 # add the library and plugin to the InterActive export sets. Install directories come
 # from GNUInstallDirs and INTERACTIVE_INSTALL_QMLDIR.
