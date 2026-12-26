@@ -2,7 +2,7 @@
 
 The playground consumes the real InterActive library. Its first Foundations
 overview combines a form, choices, tabs, slider/progress, list selection, a state
-shelf, menus, and an editable dialog. Five further pages (Actions, Forms, Values, Lists, Overlays) are planned. This is not full library/gallery coverage.
+shelf, menus, an editable dialog, and [settings examples](#settings-examples). Five further pages (Actions, Forms, Values, Lists, Overlays) are planned. This is not full library/gallery coverage.
 
 ## Build And Test
 
@@ -80,8 +80,9 @@ skipped, blacklisted, or expected-failure cases do not satisfy a required check.
 | 25 | `interactive.settings-rows` | Shared settings/field layout at wide and narrow widths, automatic and explicit stacking, reading order, empty/custom/control-only rows, one accessible description; refused, accepted, delayed and disabled reset by pointer, touch and native Space with focus return; default tooltip; LTR/RTL, light/dark, touch and enlarged text; retained editor, selection and bindings. |
 | 26 | `interactive.text-field` | User edits published once by Enter, focus loss and explicit commit; invalid, composing, replaced and reentrant edits; one-step undoable Clear by pointer, touch and accessible action; icon, clear and caller action lanes in LTR/RTL, light/dark, compact and enlarged touch; retained selection, composition and focus. Composition uses real `QInputMethodEvent`s sent in-process, including a commit in answer to the reset that Clear makes, not a running input method. |
 | 27 | `interactive.controlled-choices` | Controlled switch, checkbox, tristate checkbox and radio (siblings and ButtonGroup): one request per pointer, touch, native Space or accessible activation; refused, corrected, late and accepted answers in the indicator and accessible state; mouse and touch switch drags in LTR/RTL, including returned, outside and canceled ones; unchanged native defaults. |
-| 28 | `interactive.keyed-combo` | Keyed selection through moved, replaced, reset and edited rows; missing against empty keys; popup and closed keyboard requests; dismissal before the request; stale highlight; refused, late and corrected answers in Item/Window popups. |
+| 28 | `interactive.keyed-combo` | Keyed selection through moved, replaced, reset and edited rows; missing against empty keys; dismissal before the request; stale highlight; refused and late answers in Item/Window popups and from a closed combo; corrected answers from a closed combo. |
 | 29 | `interactive.value-slider` | Live and deferred requests by pointer, touch, keys and wheel; refused, corrected and late answers; owner changes, explicit finish and cancel during a drag; readout, thumb and accessible value; reset; compact/wide and LTR/RTL layout. |
+| 30 | `interactive.settings-examples` | The settings examples in the real playground window: refused then accepted changes in Item/Window popups, switches and sliders; refused and accepted reset of one setting; live and deferred drags; email validation, domain action, Clear, undo and Apply; retained editors, selection and undo across width, direction and appearance changes; keyboard order; compact/wide, LTR/RTL and touch geometry. |
 
 The dialog-header suite also checks permanent title separators and the absence
 of duplicate fold lines at the start, middle and end, with custom/absent header
@@ -108,6 +109,14 @@ circle hover/focus/press. `interactive.appearance-capture` retains the ten actua
 Appearance frames, including RTL. These fixtures do not alter the fixed 72-image
 gallery capture driver and do not claim AT-SPI/Orca or compositor-native pointer
 coverage. Native Space is observed through the existing keyboard backend.
+
+`interactive.settings-capture` is another separate capture suite, labeled
+`interactive-settings-capture`. With an existing absolute `IA_CAPTURE_DIR`, it
+captures full playground windows at 340x680 and 1200x820, in light and dark, each
+in LTR, RTL and touch. Every case scrolls through the settings examples twice, with
+Reset focused and after a reset, then captures the open Position popup.
+`manifest.txt` holds one JSON line per frame with its size, scroll position and
+the bounds of each example.
 
 The long-document suite observes real QQuickTextDocument state and QML font binding
 evaluations. Equal document dimensions or absent size signals alone do not prove
@@ -262,6 +271,20 @@ and Defaults replaces the input with `{}`, returning to the normal light profile
 The normal target gives margin above WCAG AA's 4.5:1 requirement for normal-sized
 text; the optional 7:1 target matches AAA's normal-text contrast requirement, not
 full WCAG AAA compliance or a guarantee for arbitrary application/local colors.
+
+### Settings Examples
+
+The last section of the overview shows settings rows in use. Its values live in
+the example only; nothing is saved.
+
+| # | Group | What to try |
+|---|---|---|
+| 1 | On-Screen Display | Change a value, then reset it. Background opacity changes as you drag; Auto-hide after changes on release. The line below the rows reports a declined request. |
+| 2 | Text fields | Finish the address by typing or with the @ action, clear it and undo. Apply declines an unfinished address. "Last finished edit" shows what the field published. |
+| 3 | Choice handling | Decline changes, resets or both. The On-Screen Display controls then keep their values. |
+
+The field's validator accepts only addresses at `example.test`, so it does not let
+you type another domain.
 
 ### Live Palette Calibration
 

@@ -132,7 +132,8 @@ target_compile_definitions(interactive_quick_tests PRIVATE
 if(INTERACTIVE_BUILD_PLAYGROUND)
     target_compile_definitions(interactive_quick_tests PRIVATE IA_TEST_PLAYGROUND=1)
     target_link_libraries(interactive_quick_tests PRIVATE interactive_playground_scene InterActive::Components)
-    qt_target_qml_sources(interactive_quick_tests QML_FILES qml/tst_playground.qml qml/tst_appearance_capture.qml)
+    qt_target_qml_sources(interactive_quick_tests QML_FILES
+        qml/tst_playground.qml qml/tst_appearance_capture.qml qml/tst_settings_examples.qml qml/tst_settings_capture.qml)
     add_test(NAME interactive.playground COMMAND interactive_quick_tests
         -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_playground.qml")
     set_tests_properties(interactive.playground PROPERTIES LABELS interactive-overview TIMEOUT 180)
@@ -140,4 +141,10 @@ if(INTERACTIVE_BUILD_PLAYGROUND)
     add_test(NAME interactive.appearance-capture COMMAND interactive_quick_tests
         -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_appearance_capture.qml")
     set_tests_properties(interactive.appearance-capture PROPERTIES LABELS interactive-appearance-capture TIMEOUT 180 RUN_SERIAL TRUE)
+    add_test(NAME interactive.settings-examples COMMAND interactive_quick_tests
+        -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_settings_examples.qml" -maxwarnings 0)
+    set_tests_properties(interactive.settings-examples PROPERTIES LABELS interactive-overview TIMEOUT 180 RUN_SERIAL TRUE)
+    add_test(NAME interactive.settings-capture COMMAND interactive_quick_tests
+        -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_settings_capture.qml" -maxwarnings 0)
+    set_tests_properties(interactive.settings-capture PROPERTIES LABELS interactive-settings-capture TIMEOUT 300 RUN_SERIAL TRUE)
 endif()

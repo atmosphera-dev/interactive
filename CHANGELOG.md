@@ -32,6 +32,9 @@ missing key. `IASlider` gains `commitEdit(endGesture)`, `dragging` and gesture
 signals, and the new `IAValueSlider` is a settings row with a slider and its
 formatted value. Defaults are unchanged.
 
+The playground overview ends with live settings examples: rows with reset, an
+email field with validation and Clear, and a choice to decline changes or resets.
+
 Added `cmake --install` support and a relocatable `find_package(InterActive CONFIG)`
 package with the `InterActive::Foundation`, `InterActive::Controls` and
 `InterActive::Components` targets, public Foundation headers and the QML modules.

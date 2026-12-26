@@ -49,9 +49,16 @@ findings. The native input setup and outcome requirements below remain unchanged
 ## Installed package
 
 `tests/installed` is a separate application that uses only an installed InterActive.
-It loads all three QML modules, types a name, clicks Save, checks the resulting
-control and component state, switches a setting off and resets it, then changes the
-accent live and checks the rendered button. It prints `InterActive installed consumer: PASS`, or exits nonzero with the
+It loads all three QML modules, then uses QTest mouse and key events to:
+
+- type a name and click Save, checking that the edit is published once, then clear
+  it, undo and finish with Enter;
+- switch a setting off and reset it;
+- have a controlled switch, checkbox, radio button, keyed combo and deferred slider
+  refused, then accepted, checking the application's value and what is shown;
+- change the accent live and check the rendered button.
+
+It prints `InterActive installed consumer: PASS`, or exits nonzero with the
 failed check. The main build and hosted CI do not run it.
 
 Run these commands from a Git checkout in the test environment. They test the

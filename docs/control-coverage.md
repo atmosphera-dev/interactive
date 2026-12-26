@@ -34,6 +34,10 @@ action. `editCommitted` reports finished user edits; the application owns the va
 `IAComboBox` accepts `keyed`: the application owns the value and a user action only
 requests a change. `IAValueSlider` does the same for a slider with a formatted value.
 
+The playground's settings examples and the separate installed application both use
+these rows, edits and requests; see [test coverage](playground.md#test-coverage)
+and [the installed package check](../tests/README.md#installed-package).
+
 `IAColorWell` owns native sample/custom buttons and a quick IAMenu, not a full
 color dialog. Its focused suite and separate native state captures cover its
 capsule geometry, circle containment, preset/default signals and reversible

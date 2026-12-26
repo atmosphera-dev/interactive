@@ -284,6 +284,10 @@ the model; a key press on a closed combo is reported at once. Use its `key`
 argument, not `currentValue`, which still holds your value. Editable combos ignore
 `keyed`.
 
+Keep the request handler tied to the same setting through dismissal. If you
+reuse the combo for another setting in a popup close handler, a pending choice
+can reach the new setting. Use a separate instance for each setting instead.
+
 `IAValueSlider`, from `InterActive.Components`, is a settings row with a slider and
 its value as text:
 
@@ -348,6 +352,9 @@ IAFieldRow {
 - Before closing, navigating or applying, call `folderField.commitEdit(true)`. It
   returns `true` when nothing is left unpublished. On `false`, keep the editor
   open: the draft is unfinished, or your handler started another edit.
+- `commitEdit` reports on the user's edit, not on your data. Invalid text that your
+  application supplied is not a pending edit, so before applying check
+  `folderField.acceptableInput` as well.
 
 `showClear` adds an undoable Clear, and `iconSource` a leading icon. Put your own
 actions, such as Reveal for a password, in `trailingContent`. Set
@@ -400,6 +407,9 @@ IASettingsRow {
 Both rows also take an `iconSource`, `descriptionContent` in place of plain
 help, and `trailingContent` for your own action. Keep `description` set with
 custom content: it still supplies the accessible text.
+
+To try these rows, open the playground and scroll to **On-Screen Display**. The
+**Choice handling** options there make the example decline changes or resets.
 
 ### Distinguish actions from validation
 
