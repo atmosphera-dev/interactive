@@ -61,20 +61,8 @@ Item {
     }
     Component { id: fieldComponent; IATextField {} }
     Component { id: labelComponent; IALabel {} }
-    Component {
-        id: progressComponent
-        IAProgressBar {
-            property bool rtl: false
-            LayoutMirroring.enabled: rtl
-        }
-    }
-    Component {
-        id: sliderComponent
-        IASlider {
-            property bool rtl: false
-            LayoutMirroring.enabled: rtl
-        }
-    }
+    Component { id: progressComponent; IAProgressBar {} }
+    Component { id: sliderComponent; IASlider {} }
     Component { id: scrollComponent; IAScrollBar {} }
     Component { id: menuItemComponent; IAMenuItem {} }
     Component { id: menuSeparatorComponent; IAMenuSeparator { width: 200 } }
@@ -147,6 +135,10 @@ Item {
                 const usesInset = component === buttonComponent || component === toolComponent;
                 compare(inset.gradient instanceof Gradient, usesInset,
                         "No Gradient or stops are created for a non-inset family");
+                const raised = component === buttonComponent;
+                const surface = control.background as IA.ControlBackground;
+                compare(surface.gradient instanceof Gradient, raised, "Only actions have a lit face");
+                compare(findChild(surface, "iaLift") !== null, raised, "Only actions carry a lift");
             }
         }
 
@@ -197,8 +189,8 @@ Item {
             const progressTrack = progress.contentItem as IA.ValueTrack;
             verify(sliderTrack !== null && progressTrack !== null, "One shared track construction");
             for (const rtl of [false, true]) {
-                slider.rtl = rtl;
-                progress.rtl = rtl;
+                slider.LayoutMirroring.enabled = rtl;
+                progress.LayoutMirroring.enabled = rtl;
                 for (const value of [0, 0.25, 1]) {
                     slider.value = value;
                     progress.value = value;
@@ -277,26 +269,30 @@ Item {
             const track = bar.background as IA.ControlBackground;
             const first = bar.itemAt(0) as IATabButton;
             const second = bar.itemAt(1) as IATabButton;
-            const segment = findChild(first.background, "iaSegmentFrame") as IA.ControlBackground;
+            const segment = first.background as IA.ControlBackground;
             compare(track.resolvedAppearance.family, "tabBar");
             compare(track.color, bar.backgroundColor);
-            compare(track.color, data.scheme === "dark" ? "#35373b"
-                : data.contrast === "high" ? "#dddfe0" : "#e0e2e4");
+            compare(track.color.a, 0, "Tabs stand on the page, not in a track");
             compare(track.border.width, 0);
-            compare(bar.leftPadding, IA.Appearance.metrics.spacingXS);
-            compare(bar.topPadding, bar.leftPadding);
+            const baseline = findChild(track, "iaTabBaseline") as Rectangle;
+            verify(baseline !== null);
+            compare(baseline.color, IA.Appearance.colors.separator);
+            fuzzyCompare(baseline.y + baseline.height, bar.height, 0.001);
+            compare(bar.leftPadding, 0);
+            compare(bar.topPadding, 0);
             compare(bar.spacing, IA.Appearance.metrics.spacingXS);
-            compare(segment.color, data.scheme === "dark" ? IA.Appearance.colors.controlHover : IA.Appearance.colors.content);
+            compare(segment.color.a, 0);
+            compare(segment.foregroundColor, first.selectedForegroundColor);
+            verify(menuPairContrast(segment.foregroundColor, IA.Appearance.colors.content) >= (data.contrast === "high" ? 7 : 5));
             compare(segment.border.width, 0);
-            compare((findChild(second.background, "iaSegmentFrame") as Rectangle).color.a, 0);
-            verify(segment.color !== track.color);
+            compare((second.background as Rectangle).color.a, 0);
             fuzzyCompare(first.mapToItem(bar, 0, 0).x, bar.leftPadding, 0.001);
             fuzzyCompare(first.mapToItem(bar, 0, 0).y, bar.topPadding, 0.001);
             first.forceActiveFocus(Qt.TabFocusReason);
             verify(TestProbe.keyClick(first, Qt.Key_Right));
             tryCompare(bar, "currentIndex", 1);
-            compare((findChild(first.background, "iaSegmentFrame") as Rectangle).color.a, 0);
-            compare((findChild(second.background, "iaSegmentFrame") as Rectangle).color, second.selectedBackgroundColor);
+            compare((first.background as Rectangle).color.a, 0);
+            compare((second.background as Rectangle).color, second.selectedBackgroundColor);
             // Already-focused items keep their native focus reason. Enter with
             // a real Tab event, as the existing capture/focus probes do.
             scene.forceActiveFocus(Qt.OtherFocusReason);
@@ -305,14 +301,13 @@ Item {
                 verify(TestProbe.keyClick(scene, Qt.Key_Tab));
             tryCompare(second, "activeFocus", true);
             tryCompare(second, "visualFocus", true);
-            compare((findChild(second.background, "iaSegmentFrame") as Rectangle).border.width, IA.Appearance.metrics.focusWidth);
-            const originalTrack = String(track.color);
+            compare((second.background as Rectangle).border.width, IA.Appearance.metrics.focusWidth);
             IA.Appearance.input = {scheme: data.scheme, contrast: data.contrast,
-                tokens: {colors: {canvas: originalTrack}}};
+                tokens: {colors: {separator: "#345678"}}};
             verify(TestProbe.render(bar));
             compare(bar.background, track);
             compare(track.color, bar.backgroundColor);
-            verify(String(track.color) !== originalTrack);
+            compare(baseline.color, "#345678");
             compare(bar.currentIndex, 1);
             compare(second.activeFocus, true);
         }
@@ -457,7 +452,10 @@ Item {
             if (control instanceof IARadioButton)
                 verify(reference !== null);
             compare(indicator.color.a, 0, "The outline-to-center lane is not painted over");
-            compare(indicator.border.color, control.borderColor);
+            const check = control as IACheckBox;
+            const radio = control as IARadioButton;
+            const toggle = control as IASwitch;
+            compare(indicator.border.color, check ? check.borderColor : radio ? radio.borderColor : toggle.borderColor);
             const labelCenter = row.mapToItem(control, 0, row.height / 2).y;
             fuzzyCompare(indicator.mapToItem(control, 0, indicator.height / 2).y, labelCenter, 0.001);
             compare(row.mirrored, data.rtl);
@@ -471,21 +469,23 @@ Item {
                 compare(center.color, on ? indicator.colors.choiceCenterColor
                     : thumb ? indicator.colors.choiceTrackColor : indicator.colors.backgroundColor);
                 if (on) {
-                    compare(center.color, control.selectedBackgroundColor);
+                    compare(center.color, check ? check.selectedBackgroundColor
+                        : radio ? radio.selectedBackgroundColor : toggle.selectedBackgroundColor);
                     compare(indicator.markColor, "#ffffff", "Default on pair has a light mark");
+                    compare(indicator.border.color, IA.Appearance.colors.accentText);
                     verify(menuPairContrast(indicator.markColor, center.color) >= 7);
                 }
                 if (thumb) {
                     compare(thumb.color, indicator.markColor);
                     const gap = (center.height - thumb.height) / 2;
-                    verify(gap >= IA.Appearance.metrics.choiceGap);
+                    verify(gap >= 0);
                     fuzzyCompare(thumb.y, gap, 0.001);
                     const edge = indicator.visualPosition < 0.5 ? thumb.x
                         : center.width - thumb.x - thumb.width;
                     fuzzyCompare(edge, gap, 0.001, "Thumb has equal facing-edge clearance");
                 } else if (glyph) {
-                    compare(center.radius, IA.Appearance.metrics.choiceCenterRadius,
-                        "A thicker outline must not consume the checkbox center's rounded corners");
+                    compare(indicator.radius, IA.Appearance.metrics.choiceCenterRadius);
+                    compare(center.radius, Math.max(0, indicator.radius - indicator.fillInset), "Concentric corners");
                     compare(glyph.visible, on);
                     compare(glyph.color, indicator.markColor);
                 }
@@ -498,17 +498,22 @@ Item {
                     }
                     verify(TestProbe.render(control));
                     verify(center.width > 0 && center.height > 0);
-                    // The resting lane is fixed; focus consumes part of it,
-                    // rather than moving the center to preserve its full gap.
-                    fuzzyCompare(center.x - IA.Appearance.metrics.borderWidth, IA.Appearance.metrics.choiceGap, 0.001);
-                    fuzzyCompare(center.y - IA.Appearance.metrics.borderWidth, IA.Appearance.metrics.choiceGap, 0.001);
-                    fuzzyCompare(indicator.width - center.x - center.width - IA.Appearance.metrics.borderWidth,
-                        IA.Appearance.metrics.choiceGap, 0.001);
-                    verify(center.y > indicator.border.width, "Default focus leaves an unpainted lane");
+                    // Every fill starts after one constant lane. Focus occupies
+                    // the lane beside a box or track and never moves the fill.
+                    const lane = reference ? IA.Appearance.metrics.borderWidth + IA.Appearance.metrics.choiceGap
+                        : IA.Appearance.metrics.focusWidth;
+                    fuzzyCompare(center.x, lane, 0.001);
+                    fuzzyCompare(center.y, lane, 0.001);
+                    fuzzyCompare(indicator.width - center.x - center.width, lane, 0.001);
+                    if (!reference && focused) {
+                        compare(indicator.border.width, center.y, "Focus fills the lane exactly");
+                        continue;
+                    }
+                    verify(center.y > indicator.border.width, "The resting lane is unpainted");
                     const image = grabImage(scene);
                     // A straight-edge sample measures an actual unpainted lane,
                     // not merely geometry. Avoid the rounded corner and tick.
-                    const lane = indicator.mapToItem(scene, indicator.width / 2,
+                    const sample = indicator.mapToItem(scene, indicator.width / 2,
                         (indicator.border.width + center.y) / 2);
                     const outside = indicator.mapToItem(scene, -2, indicator.height / 2);
                     if (reference && focused) {
@@ -516,8 +521,8 @@ Item {
                             samplePixel(image, reference, reference.width / 2, (indicator.border.width + center.y) / 2),
                             "The original focused radio pixel matches independent native outline/center AA");
                     } else {
-                        compare(image.pixel(Math.floor(lane.x * image.width / scene.width),
-                            Math.floor(lane.y * image.height / scene.height)),
+                        compare(image.pixel(Math.floor(sample.x * image.width / scene.width),
+                            Math.floor(sample.y * image.height / scene.height)),
                             image.pixel(Math.floor(outside.x * image.width / scene.width),
                                 Math.floor(outside.y * image.height / scene.height)),
                             "The gap has exactly the host backdrop, not the outline or center fill");
@@ -535,8 +540,8 @@ Item {
                     : thumb ? indicator.colors.choiceTrackColor : indicator.colors.backgroundColor);
                 indicator.down = false;
             }
-            if (control instanceof IACheckBox) {
-                control.checkState = Qt.PartiallyChecked;
+            if (check) {
+                check.checkState = Qt.PartiallyChecked;
                 compare(indicator.selected, true);
                 verify(glyph.visible);
                 compare(glyph.source, IA.Appearance.icons.minus);
@@ -551,7 +556,8 @@ Item {
                 compare(thumb.color, indicator.markColor);
             else if (glyph)
                 compare(glyph.color, indicator.markColor);
-            compare(indicator.border.color, control.disabledBorderColor);
+            compare(indicator.border.color, check ? check.disabledBorderColor
+                : radio ? radio.disabledBorderColor : toggle.disabledBorderColor);
         }
 
         function samplePixel(image: var, item: Item, x: real, y: real): color {
@@ -815,7 +821,7 @@ Item {
             verify(TestProbe.move(scene, scene.width - 2, scene.height - 2));
             tryCompare(control, "hovered", false);
             const background = (control instanceof IATabButton
-                ? findChild(control.background, "iaSegmentFrame") : control.background) as IA.ControlBackground;
+                ? control.background : control.background) as IA.ControlBackground;
             const content = control.contentItem as IA.IconLabel;
             verify(background !== null && content !== null);
             const inset = findChild(background, "iaPressInset") as Rectangle;
@@ -827,13 +833,14 @@ Item {
                 content.x, content.y, content.implicitWidth, content.implicitHeight, content.baselineOffset];
             verify(TestProbe.move(control, control.width / 2, control.height / 2));
             tryCompare(control, "hovered", true);
-            const hoverFill = background.color;
-            compare(hoverFill, background.resolvedAppearance.hoverBackgroundColor);
+            const hoverFill = background.color.toString();
+            compare(background.color, background.resolvedAppearance.hoverBackgroundColor);
             verify(TestProbe.press(control, control.width / 2, control.height / 2));
             try {
                 tryCompare(control, "down", true);
                 verify(TestProbe.render(control));
-                compare(background.color, data.inset ? hoverFill : background.resolvedAppearance.pressedBackgroundColor);
+                compare(background.color, background.resolvedAppearance.pressedBackgroundColor);
+                verify(background.color.toString() !== hoverFill, "Every press sinks to its own fill");
                 compare(inset.visible, data.inset);
                 const shift = data.inset ? IA.Appearance.metrics.pressContentShift : 0;
                 compare(content.contentShift, shift);
@@ -841,7 +848,6 @@ Item {
                 compare([control.width, control.height, control.implicitWidth, control.implicitHeight,
                     content.x, content.y, content.implicitWidth, content.implicitHeight, content.baselineOffset], geometry);
                 if (data.inset) {
-                    verify(background.color !== background.resolvedAppearance.pressedBackgroundColor);
                     // Decorative shading is clipped inside the painted border;
                     // unlike real indicator contents, it follows focus width.
                     compare(inset.x, background.border.width);
@@ -855,10 +861,6 @@ Item {
                     compare(gradient.stops[1].position,
                         Math.min(0.5, IA.Appearance.metrics.pressInsetDepth / Math.max(1, inset.height)));
                     compare(gradient.stops[1].color, IA.Appearance.colors.transparent);
-                    // A held inset button follows its actual hover state, never the pressed fill.
-                    compare(background.color, control.hovered
-                        ? background.resolvedAppearance.hoverBackgroundColor
-                        : background.resolvedAppearance.backgroundColor);
                     if (data.customized) {
                         control.enabled = false;
                         verify(TestProbe.render(control));
@@ -1014,7 +1016,7 @@ Item {
             verify(TestProbe.render(control));
             verify(TestProbe.activate(control));
             const background = (data.choice ? control.indicator : control instanceof IATabButton
-                ? findChild(control.background, "iaSegmentFrame") : control.background) as Rectangle;
+                ? control.background : control.background) as Rectangle;
             verify(background !== null);
             let foreground = null;
             if (!data.choice) {

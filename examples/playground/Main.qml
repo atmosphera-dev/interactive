@@ -15,7 +15,7 @@ Window {
     minimumHeight: 320
     visible: true
     title: "InterActive / Foundations"
-    color: IA.Appearance.colors.canvas
+    color: IA.Appearance.colors.content
     LayoutMirroring.enabled: window.rightToLeft
     LayoutMirroring.childrenInherit: true
 
@@ -47,64 +47,22 @@ Window {
         }
     }
 
-    Item {
+    ColumnLayout {
         anchors.fill: parent
-        RowLayout {
-            anchors.fill: parent
-            spacing: 0
-            IAPane {
-                objectName: "navigationRail"
-                visible: window.width >= 1000
-                Layout.preferredWidth: 176
-                Layout.fillHeight: true
-                backgroundColor: IA.Appearance.colors.control
-                controlRadius: 0
-                contentItem: ColumnLayout {
-                    spacing: IA.Appearance.metrics.spacingS
-                    IALabel {
-                        objectName: "navigationHeading"
-                        Layout.fillWidth: true
-                        leftPadding: IA.Appearance.metrics.horizontalPadding
-                        rightPadding: IA.Appearance.metrics.horizontalPadding
-                        text: "InterActive"
-                        fontPixelSize: IA.Appearance.typography.headingSize
-                        fontWeight: IA.Appearance.typography.emphasisWeight
-                    }
-                    IALabel {
-                        objectName: "navigationSubtitle"
-                        Layout.fillWidth: true
-                        leftPadding: IA.Appearance.metrics.horizontalPadding
-                        rightPadding: IA.Appearance.metrics.horizontalPadding
-                        text: "Control workbench"
-                        foregroundColor: IA.Appearance.colors.secondaryText
-                        fontPixelSize: IA.Appearance.typography.supportingSize
-                    }
-                    IAItemDelegate {
-                        objectName: "navigationCurrentPage"
-                        Layout.fillWidth: true
-                        text: "Foundations"
-                        highlighted: true
-                        fontWeight: IA.Appearance.typography.emphasisWeight
-                    }
-                    Item { Layout.fillHeight: true }
-                }
-            }
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                spacing: 0
-                AppearanceToolbar {
-                    Layout.fillWidth: true
-                    onAccentRequested: anchor => appearanceEditor.openAccentMenu(anchor)
-                    onAppearanceRequested: appearanceWindow.open()
-                }
-                FoundationsPage {
-                    id: gallery
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    windowPopups: window.windowPopups
-                }
-            }
+        spacing: 0
+        AppearanceToolbar {
+            Layout.fillWidth: true
+            onAccentRequested: anchor => appearanceEditor.openAccentMenu(anchor)
+            onAppearanceRequested: appearanceWindow.open()
+        }
+        FoundationsPage {
+            id: gallery
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            windowPopups: window.windowPopups
+            accentPresets: appearanceEditor.accentPresets
+            onAccentPickerRequested: appearanceEditor.openAccentPicker()
+            onAccentResetRequested: appearanceEditor.resetAccent()
         }
     }
 

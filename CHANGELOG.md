@@ -1,5 +1,39 @@
 # Changelog
 
+## [Unreleased]
+
+Satin is the default appearance: lit neutral actions, fine outlines, contrast-paired
+choices, underlined tabs, raised segments, accent-tinted rows with a check, and one
+shell for floating surfaces. Default sizes grew to 32 px controls and 14 px text;
+check layouts that relied on the old implicit sizes.
+
+Added `labelSize`, `titleSize` and `actionWeight` tokens, `Presentation`
+`QuietDestructive` and `Valid`, `IAItemDelegate.selectionMark` and `menuHighlight`,
+and `pressedBackgroundColor` on IAButton and IAToolButton. Dialog Discard buttons
+are quiet. Dialog titles follow `titleSize` instead of `headingSize`.
+
+## [0.1.1] - 2026-11-22
+
+Add the native-template IAComboBox with model/role selection, editable input,
+inherited-value text, optional swatches and Item/Window popups. IAStatusBanner
+gains optional icons and an actionRequested callback. Checkboxes and radios
+align their leading indicator edge with surrounding content; switches retain
+their existing insets. The dialog heading owns a permanent separator, and all
+dialog dividers preserve the native side outline.
+
+Existing accent on-state colors, square dialog Close target, owned scrolling,
+RejectRole handling and native button-box sizing are retained, not new APIs.
+Completed Ok -> Add source renaming, repeated caption/font changes and dynamic
+button models now have explicit regression coverage. Footer tests compare exact
+uncovered background pixels at fractional bounds before checking pixel-aligned
+role colors; no product geometry or pixel tolerance was changed.
+
+Qt 6.12.0 remains the minimum. Source/build-tree consumption is supported;
+installation, exported packages, stable API, full control/gallery coverage and
+AT-SPI/Orca qualification remain outside this source preview. Known native
+baseline findings and historical unresolved issues are recorded in
+[Known limits](README.md#known-limits); this is not an all-tests-green release.
+
 ## [0.1.0] - 2026-11-15
 
 Initial source preview of the Foundation, Controls and Components modules and

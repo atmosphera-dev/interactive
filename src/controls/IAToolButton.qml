@@ -9,6 +9,7 @@ T.ToolButton {
     property alias backgroundColor: appearance.backgroundColor
     property alias foregroundColor: appearance.foregroundColor
     property alias hoverBackgroundColor: appearance.hoverBackgroundColor
+    property alias pressedBackgroundColor: appearance.pressedBackgroundColor
     property alias disabledBackgroundColor: appearance.disabledBackgroundColor
     property alias disabledForegroundColor: appearance.disabledForegroundColor
     property alias inactiveBackgroundColor: appearance.inactiveBackgroundColor

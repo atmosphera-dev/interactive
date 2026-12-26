@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Templates as T
 import InterActive.Foundation as IA
@@ -6,6 +7,13 @@ import InterActive.Foundation as IA
 T.ItemDelegate {
     id: control
     property int tone: IA.Presentation.Auto
+    // Trailing check of the chosen row. Clear it where the row draws its own.
+    property bool selectionMark: highlighted || checked
+    // A popup list highlights like a menu: the exact accent follows the pointer
+    // or keys while selectionMark stays on the committed value.
+    property bool menuHighlight: false
+    readonly property real _markExtent: indicator ? indicator.width + spacing : 0
+    readonly property real _markLane: selectionMark ? _markExtent : 0
     property alias backgroundColor: appearance.backgroundColor
     property alias foregroundColor: appearance.foregroundColor
     property alias hoverBackgroundColor: appearance.hoverBackgroundColor
@@ -26,10 +34,13 @@ T.ItemDelegate {
     property alias minimumHeight: appearance.minimumHeight
     readonly property alias appearanceDiagnostics: appearance.diagnostics
     function resetAppearance(): void { appearance.resetOverrides(); }
-    IA.ControlAppearance { id: appearance; source: IA.Appearance; family: "delegate"; tone: control.tone }
-    implicitWidth: Math.max(implicitContentWidth + leftPadding + rightPadding, minimumHeight)
+    IA.ControlAppearance { id: appearance; source: IA.Appearance; family: control.menuHighlight ? "menuItem" : "delegate"; tone: control.tone }
+    // The natural width always includes the check, so selecting a row keeps it.
+    implicitWidth: Math.max(implicitContentWidth + leftPadding + rightPadding + _markExtent - _markLane, minimumHeight)
     implicitHeight: Math.max(implicitContentHeight + topPadding + bottomPadding, minimumHeight)
     horizontalPadding: appearance.horizontalPadding
+    leftPadding: horizontalPadding + (mirrored ? _markLane : 0)
+    rightPadding: horizontalPadding + (mirrored ? 0 : _markLane)
     verticalPadding: appearance.verticalPadding
     spacing: appearance.spacing
     font: appearance.resolvedFont
@@ -37,9 +48,23 @@ T.ItemDelegate {
     icon.width: IA.Appearance.metrics.iconSize
     icon.height: IA.Appearance.metrics.iconSize
     icon.color: surface.foregroundColor
-    contentItem: IA.IconLabel {
+    indicator: Loader {
+        objectName: "iaSelectionMark"
+        x: control.mirrored ? control.horizontalPadding : control.width - width - control.horizontalPadding
+        y: (control.height - height) / 2
+        width: IA.Appearance.metrics.iconSize
+        height: width
+        active: control.selectionMark
+        sourceComponent: IA.Icon {
+            source: IA.Appearance.icons.check
+            color: surface.foregroundColor
+        }
+    }
+    contentItem: IA.SelectableLabel {
         text: control.text
-        font: control.font
+        regularFont: control.font
+        emphasisWeight: appearance.headingWeight
+        emphasized: surface.selected && !control.menuHighlight
         color: surface.foregroundColor
         iconName: control.icon.name
         iconSource: IA.IconSource.resolve(control, control.icon.source)

@@ -27,6 +27,8 @@ class INTERACTIVE_FOUNDATION_EXPORT ControlAppearance : public QObject
     Q_PROPERTY(QFont resolvedFont READ resolvedFont NOTIFY resolvedFontChanged FINAL)
     Q_PROPERTY(qreal headingPixelSize READ headingPixelSize NOTIFY headingPixelSizeChanged FINAL)
     Q_PROPERTY(int headingWeight READ headingWeight NOTIFY headingWeightChanged FINAL)
+    // Weight for a composed action label; an explicit fontWeight owns it.
+    Q_PROPERTY(int actionWeight READ actionWeight NOTIFY actionWeightChanged FINAL)
     Q_PROPERTY(QVariantList diagnostics READ diagnostics NOTIFY diagnosticsChanged FINAL)
     Q_PROPERTY(InterActive::StateTable stateTable READ stateTable NOTIFY stateTableChanged FINAL)
 public:
@@ -49,6 +51,7 @@ public:
     QFont resolvedFont() const { return m_font; }
     qreal headingPixelSize() const;
     int headingWeight() const;
+    int actionWeight() const;
     QVariantList diagnostics() const;
     StateTable stateTable() const;
     Q_INVOKABLE void resetOverrides();
@@ -61,6 +64,7 @@ signals:
     void resolvedFontChanged();
     void headingPixelSizeChanged();
     void headingWeightChanged();
+    void actionWeightChanged();
     void diagnosticsChanged();
     void stateTableChanged();
 #define IA_LOCAL_SIGNAL(type, name, upper, group, token) void name##Changed();

@@ -9,26 +9,25 @@ Item {
     id: scene
     width: 800
     height: 700
-    Component {
-        id: groupComponent
-        IASegmentedControl {
-            width: 480
-            property bool rtl: false
-            property int consumerClicks: 0
-            property var activations: []
-            property var activatedCallback: null
-            LayoutMirroring.enabled: rtl
-            LayoutMirroring.childrenInherit: true
-            Accessible.name: "Appearance"
-            onActivated: index => {
-                activations = activations.concat([index]);
-                if (activatedCallback)
-                    activatedCallback(index);
-            }
-            IASegmentedButton { text: "Light"; onClicked: ++consumerClicks }
-            IASegmentedButton { text: "Dark"; onClicked: ++consumerClicks }
-            IASegmentedButton { text: "System appearance"; onClicked: ++consumerClicks }
+    Component { id: groupComponent; SampleGroup {} }
+    component SampleGroup: IASegmentedControl {
+        id: sample
+        width: 480
+        property bool rtl: false
+        property int consumerClicks: 0
+        property var activations: []
+        property var activatedCallback: null
+        LayoutMirroring.enabled: rtl
+        LayoutMirroring.childrenInherit: true
+        Accessible.name: "Appearance"
+        onActivated: index => {
+            activations = activations.concat([index]);
+            if (activatedCallback)
+                activatedCallback(index);
         }
+        IASegmentedButton { text: "Light"; onClicked: ++sample.consumerClicks }
+        IASegmentedButton { text: "Dark"; onClicked: ++sample.consumerClicks }
+        IASegmentedButton { text: "System appearance"; onClicked: ++sample.consumerClicks }
     }
     Component { id: emptyComponent; IASegmentedControl { width: 480 } }
     Component {
@@ -98,8 +97,8 @@ Item {
             verify(TestProbe.render(item));
             verify(TestProbe.activateForInput(item));
         }
-        function makeGroup(properties: var): IASegmentedControl {
-            const group = createTemporaryObject(groupComponent, scene, properties || {}) as IASegmentedControl;
+        function makeGroup(properties: var): SampleGroup {
+            const group = createTemporaryObject(groupComponent, scene, properties || {}) as SampleGroup;
             verify(group !== null);
             ready(group);
             return group;
@@ -112,7 +111,7 @@ Item {
             compare(group.currentIndex, expected);
             compare(group.currentItem, group.itemAt(expected));
             for (let i = 0; i < group.count; ++i)
-                compare(group.itemAt(i).checked, i === expected);
+                compare((group.itemAt(i) as IASegmentedButton).checked, i === expected);
         }
         function click(item: Item): void {
             verify(TestProbe.click(item, item.width / 2, item.height / 2));
@@ -142,7 +141,7 @@ Item {
                 group.setCurrentIndex(index);
                 selection(group, index);
             }
-            group.itemAt(2).checked = true;
+            (group.itemAt(2) as IASegmentedButton).checked = true;
             selection(group, 2);
             compare(group.activations, []);
             group.setCurrentIndex(-1);
@@ -178,12 +177,12 @@ Item {
         }
         function test_programmaticUncheck(): void {
             const group = makeGroup({});
-            group.itemAt(0).checked = false;
+            (group.itemAt(0) as IASegmentedButton).checked = false;
             selection(group, -1);
             compare(group.activations, []);
-            group.itemAt(1).checked = true;
+            (group.itemAt(1) as IASegmentedButton).checked = true;
             selection(group, 1);
-            group.itemAt(2).checked = true;
+            (group.itemAt(2) as IASegmentedButton).checked = true;
             selection(group, 2);
             group.setCurrentIndex(0);
             selection(group, 0);
@@ -367,7 +366,7 @@ Item {
             verify(TestProbe.keyClick(group, next));
             selection(group, 1);
             compare(group.itemAt(1).activeFocus, true);
-            compare(group.itemAt(1).visualFocus, true);
+            compare((group.itemAt(1) as IASegmentedButton).visualFocus, true);
             group.itemAt(1).enabled = false;
             group.itemAt(1).visible = false;
             selection(group, 1);
@@ -431,9 +430,12 @@ Item {
         function test_layoutAppearanceAndStableTrack(data: var): void {
             IA.Appearance.input = {scheme: data.scheme, contrast: data.contrast};
             const group = makeGroup({});
-            const track = group.background;
-            compare(track.color, data.scheme === "dark" ? "#35373b"
-                : data.contrast === "high" ? "#dddfe0" : "#e0e2e4");
+            const track = group.background as Rectangle;
+            verify(track !== null);
+            compare(track.color, group.backgroundColor);
+            verify(!Qt.colorEqual(track.color, IA.Appearance.colors.canvas));
+            verify(!Qt.colorEqual(track.color, IA.Appearance.colors.content));
+            near(track.radius, group.controlRadius + group.topPadding, "Track corners are concentric with a segment");
             const natural = group.implicitWidth;
             const view = group.contentItem as ListView;
             verify(view !== null);
@@ -456,10 +458,12 @@ Item {
             near(group.itemAt(1).x - group.itemAt(0).x - group.itemAt(0).width, 11, "Live gap");
             group.setCurrentIndex(2);
             compare(group.background, track);
-            group.itemAt(2).selectedBackgroundColor = "#743185";
-            const surface = findChild(group.itemAt(2).background, "iaSegmentFrame");
+            const member = group.itemAt(2) as IASegmentedButton;
+            member.selectedBackgroundColor = "#743185";
+            const surface = member.background as IA.ControlBackground;
+            verify(surface !== null);
             compare(surface.color, "#743185");
-            group.itemAt(2).resetAppearance();
+            member.resetAppearance();
             verify(surface.color !== "#743185");
             compare(group.background, track);
             selection(group, 2);
@@ -467,7 +471,8 @@ Item {
         }
         function test_liveCanvasAndOwnedTrack(): void {
             const group = makeGroup({});
-            const track = group.background;
+            const track = group.background as Rectangle;
+            verify(track !== null);
             const original = String(group.backgroundColor);
             group.backgroundColor = original;
             IA.Appearance.input = {tokens: {colors: {canvas: original}}};

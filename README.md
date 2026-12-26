@@ -117,6 +117,11 @@ an anchored menu popup; activation alone is not sufficient. The default scene's
 ordinary Collection actions button needs no bootstrap because its real click
 supplies that input.
 
+Foundations opens with a full-width appearance toolbar and three columns of
+live controls. They reflow to two columns and then one as space or text size
+changes. The controls keep their drafts, focus and selection. Scroll down for
+type, surface, solid semantic and local override examples.
+
 Edit Maya Chen's local `example.test` profile, Apply to update the separate
 committed summary, or Reset to restore the committed draft. The dialog has its
 own transaction: Apply updates the form and commits; Cancel preserves both the
@@ -157,6 +162,9 @@ Parent test targets link `interactive_playground_scene` and import
 the test engine's Foundation source automatically; no application root, context
 property, or process-wide singleton pointer is needed. Tests can instantiate
 `FoundationsPage { width: 1200; height: 820 }` inside their normal QuickTest host.
+To exercise `previewAccentWell`, also supply `accentPresets` and handle
+`accentPickerRequested()` and `accentResetRequested()`, as `Main` does with its
+`AppearanceEditor`. Other page fixtures need no wiring.
 
 Before each case, call `PlaygroundState.resetFixtures()` and
 `PlaygroundState.setAppearance({})`. Close existing popups or destroy the page
@@ -170,14 +178,15 @@ popups. `Main` is a plain Window fixture for full-launch tests; its public
 | 2 | `dirty`, `validDraft`, `committedSummary` | Observable draft/commit outcomes. |
 | 3 | `applyDraft()`, `resetDraft()` | Commit valid draft; restore last committed values. |
 | 4 | `beginDialog()`, `dialogName`, `dialogEmail`, `validDialog`, `applyDialog()`, `cancelDialog()` | Separate dialog transaction. |
-| 5 | `previewValue`, `selectedTab`, `rowSelected`, `pinned`, `collectionVisible` | Public scenario setup: 0..100, 0..1, and booleans. |
+| 5 | `previewValue`, `previewLimitIndex`, `selectedTab` | Preview percent (0..100), limit (0: 10, 1: 50, 2: All) and page (0: Collection, 1: Details). |
 | 6 | `setAppearance()`, `setAppearanceJson()`, `setAppearanceOption()`, `setAppearanceToken()` | Shared application input path, returning acceptance. |
 | 7 | `appearanceInput`, `appearanceError`, `appearanceRejected(message)` | Accepted snapshot and explicit rejection observation. |
-| 8 | `resetFixtures()` | Deterministic scenario reset without changing appearance. |
+| 8 | `resetFixtures()` | Reset live fixtures including the All limit, selected Design resources row and all pins, without changing appearance. |
 | 9 | `colorReference` | Selected reference-color caption; does not change appearance or assign semantic roles. |
 | 10 | `setSemanticCorrection()`, `resetSemanticCorrection()`, `resetAccentForCalibration()` | Playground-owned warning/error correction lifecycle through the single writer. |
 | 11 | `hasAmberCorrection`, `hasDangerCorrection`, `hasAccentOverride`, `hasAmberOverride`, `hasDangerOverride` | Ownership and explicit key presence, independently of color inequality. |
 | 12 | `savePaletteSample()`, `paletteSamplePath`, `paletteSaveStatus`, `paletteSaveFailed` | Explicit applied-root append and separate inline Save result; tests inject temporary paths in C++ before UI use. |
+| 13 | `collections`, `collectionIndex`, `rowSelected`, `pinned`, `collectionVisible` | Read-only collection names and counts, writable zero-based index, selection mark, per-collection pin and preview visibility. Restoring the preview reselects the same collection with its pin intact. |
 
 `Main` and `FoundationsPage` expose semantic `openMenu()` / `openDialog()` methods.
 Normal user buttons and CLI scenes call those same methods. Read-only
@@ -197,15 +206,15 @@ Stable fixture `objectName` values:
 | 1 | `nameField`, `emailField`, `applyButton`, `resetButton`, `committedSummary` | Text edit and Apply/Reset. Summary is an `IAStatusBanner`; inspect `message`. |
 | 2 | `choiceCheck`, `choiceSwitch`, `dailyRadio`, `weeklyRadio` | Draft choices. |
 | 3 | `valueSlider`, `valueReadout`, `progressPreview` | Slider value, label `text`, progress `value`. |
-| 4 | `previewTabs`, `listRow`, `selectionInspector`, `overviewScroll` | Selection, tab content, and scroll. |
+| 4 | `previewTabs`, `listRow`, `selectionInspector`, `overviewScroll`, `previewLimit`, `previewCount`, `previewAccentWell` | Collection and details pages, selection, scroll, preview limit and live accent. |
 | 5 | `menuButton`, `dialogButton`, `mixedMenu`, `deliverySubmenu`, `editDialog`, `dialogNameField`, `dialogEmailField` | Real overlays and editable transaction. Dialog standard buttons use the template's `standardButton()` API. |
 | 6 | `menuInspectCollection`, `menuEditProfile`, `menuPinCollection`, `menuRemoveCollection` | Semantic menu actions; Ctrl+E opens the same edit dialog. |
 | 7 | `appearanceDark`, `appearanceLight`, `appearanceReset`, `appearanceTouch`, `appearanceEditorToggle`, `appearanceJson`, `appearanceInspector` | Input editing and resolved inspector. |
 | 8 | `customPurpleButton`, `resetLocalAppearance` | Local appearance precedence/reset. |
 | 9 | `opencode-blue`, `opencode-amber`, `opencode-rose`, `opencodeSelection` | Primary, Caution and Danger semantic samples and their historical selection caption. |
 | 10 | `semanticSuccessPreview`, `semanticSuccessText`, `semanticSuccessSwatch`, `semanticSuccessReadout` | Existing success message surface/text and live fill swatch/readout. |
-| 11 | `{accent,amber,danger}PickerButton`, `{accent,amber,danger}Swatch`, `{accent,amber,danger}Readout`, `{accent,amber,danger}ColorDialog`, `reset{Accent,Amber,Danger}Button` | Shared live picker composition with stable names; editor public `openAccentPicker()` retained. |
-| 12 | `savePaletteButton`, `paletteSaveStatus`, `paletteSamplePath`, `paletteToolbarScroll` | Explicit Save, immutable last-saved/error readout, destination and scrolling toolbar. |
+| 11 | `accentPickerButton`, `accentSwatch`, `accentReadout`, `resetAccentButton`, `amberColorWell`, `dangerColorWell`, `{accent,amber,danger}ColorDialog` | Accent button with readout and reset, Amber and Danger color wells, and the three live dialogs; editor public `openAccentPicker()` retained. |
+| 12 | `savePaletteButton`, `paletteSaveStatus`, `paletteSamplePath` | Explicit Save, immutable last-saved/error readout and destination. |
 
 ## Automation
 
@@ -286,17 +295,28 @@ requirements, and the distinction between automated results and visual review.
 
 ## Known Limits
 
-This 0.1.0 source preview has no stable API, complete control/gallery coverage,
+This 0.1.1 source preview has no stable API, complete control/gallery coverage,
 install/export/package configuration, or AT-SPI/Orca proof. See
 [control coverage](docs/control-coverage.md) for the outstanding work and
 [CHANGELOG](CHANGELOG.md) for the history-derived release notes.
 
-Native verification retains two accepted Item-dialog footer-bottom pixel
-failures and older high-DPR icon fixture/oracle failures. A Playground SIGSEGV
-and dialog/window input-readiness failures remain unresolved and unwaived.
-Later passing scoped runs do not identify their cause or establish a correction.
-Headless CI success is not native GUI acceptance or an all-tests-green claim;
-these findings and verification obligations remain open.
+The Qt 6.12.0 native overview retains these pre-existing v0.1.0 baseline findings:
+
+| # | Case | Observation |
+|---|---|---|
+| 1 | SegmentMarker/currentMarker(tabs-light-normal-false) | Pixel 326,16: actual #dcdfe0 versus #dddfe0. |
+| 2 | SegmentMarker/currentMarker(segments-light-normal-false) | Same pixel and colors. |
+| 3 | PopupConsumers/dialogApplyCancelAndModalBlock(item) | Saved: Maya Chen versus Saved: Avery Stone; intermittent original Item Apply outcome. |
+
+The former two Item-dialog footer-bottom failures were fractional-boundary test
+oracle defects: identical pixels remain with footer paint absent. Exact uncovered
+background comparison and pixel-aligned role assertions now cover that contract.
+No product rounding or tolerance relaxation was introduced. Older high-DPR icon
+fixture/oracle findings, a Playground SIGSEGV and dialog/window input-readiness
+findings (including ColorPicker/dismissalOrdering(header)) remain unresolved;
+later passing runs do not identify their cause or establish a correction.
+Headless CI and passing scoped native checks do not establish full current-Qt
+verification, native pointer injection, AT-SPI/Orca or an all-tests-green result.
 
 ## License
 

@@ -48,7 +48,10 @@ T.Menu {
         highlightMoveDuration: 0
         T.ScrollBar.vertical: IAScrollBar { }
     }
-    background: IA.ControlBackground { resolvedAppearance: appearance }
+    background: IA.PopupBackground {
+        resolvedAppearance: appearance
+        elevated: control.popupType === T.Popup.Item
+    }
     T.Overlay.modal: Rectangle { color: IA.Appearance.colors.scrim }
     T.Overlay.modeless: Rectangle { color: IA.Appearance.colors.scrim }
 }

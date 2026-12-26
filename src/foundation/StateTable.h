@@ -14,6 +14,8 @@ class INTERACTIVE_FOUNDATION_EXPORT StateColors
     Q_GADGET
     QML_VALUE_TYPE(stateColors)
     Q_PROPERTY(QColor backgroundColor READ backgroundColor CONSTANT FINAL)
+    // Top tone of a raised neutral face; the fill itself on every flat state.
+    Q_PROPERTY(QColor faceColor READ faceColor CONSTANT FINAL)
     Q_PROPERTY(QColor foregroundColor READ foregroundColor CONSTANT FINAL)
     Q_PROPERTY(QColor borderColor READ borderColor CONSTANT FINAL)
     Q_PROPERTY(qreal borderWidth READ borderWidth CONSTANT FINAL)
@@ -33,14 +35,15 @@ public:
     StateColors(QColor background, QColor foreground, QColor border, QColor focus,
                 QColor fill = {}, QColor track = {}, QColor placeholder = {}, QColor focusedBorder = {},
                 QColor choiceGap = {}, QColor choiceCenter = {}, QColor choiceMark = {}, QColor choiceTrack = {},
-                QColor thumb = {}, bool conditionalBorder = false)
+                QColor thumb = {}, bool conditionalBorder = false, QColor face = {})
         : m_background(std::move(background)), m_foreground(std::move(foreground)),
           m_border(std::move(border)), m_focus(std::move(focus)), m_fill(std::move(fill)),
           m_track(std::move(track)), m_placeholder(std::move(placeholder)),
           m_focusedBorder(std::move(focusedBorder)), m_choiceGap(std::move(choiceGap)),
           m_choiceCenter(std::move(choiceCenter)), m_choiceMark(std::move(choiceMark)), m_choiceTrack(std::move(choiceTrack)),
-          m_thumb(std::move(thumb)), m_conditionalBorder(conditionalBorder) {}
+          m_thumb(std::move(thumb)), m_conditionalBorder(conditionalBorder), m_face(std::move(face)) {}
     QColor backgroundColor() const { return m_background; }
+    QColor faceColor() const { return m_face.isValid() ? m_face : m_background; }
     QColor foregroundColor() const { return m_foreground; }
     QColor borderColor() const { return m_border; }
     qreal borderWidth() const { return m_borderWidth; }
@@ -63,7 +66,8 @@ public:
             && m_fill == other.m_fill && m_track == other.m_track && m_placeholder == other.m_placeholder
             && m_focusedBorder == other.m_focusedBorder && m_focusedBorderWidth == other.m_focusedBorderWidth
             && m_choiceGap == other.m_choiceGap && m_choiceCenter == other.m_choiceCenter
-            && m_choiceMark == other.m_choiceMark && m_choiceTrack == other.m_choiceTrack && m_thumb == other.m_thumb;
+            && m_choiceMark == other.m_choiceMark && m_choiceTrack == other.m_choiceTrack && m_thumb == other.m_thumb
+            && m_face == other.m_face;
     }
 private:
     QColor m_background, m_foreground, m_border, m_focus, m_fill, m_track, m_placeholder;
@@ -73,6 +77,7 @@ private:
     qreal m_focusedBorderWidth = 0;
     bool m_conditionalBorder = false;
     qreal m_borderWidth = 0;
+    QColor m_face;
     friend class StateTable;
 };
 

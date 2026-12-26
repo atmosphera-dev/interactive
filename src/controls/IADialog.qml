@@ -37,14 +37,64 @@ T.Dialog {
             : implicitHeight;
     }
     readonly property bool _hasRejectAction: (footer as IADialogButtonBox)?.hasRejectAction ?? false
-    implicitWidth: Math.max(implicitContentWidth + leftPadding + rightPadding,
-                            implicitHeaderWidth, implicitFooterWidth, IA.Appearance.metrics.dialogMinWidth)
-    implicitHeight: implicitContentHeight + topPadding + bottomPadding
-                    + implicitHeaderHeight + implicitFooterHeight
-                    + (implicitHeaderHeight > 0 ? spacing : 0) + (implicitFooterHeight > 0 ? spacing : 0)
+    // All dividers belong to the frame's interior, never over its side outline.
+    readonly property real _separatorInset: (background as Rectangle)?.border.width ?? 0
+    // Text heights change immediately, while widths settle in nested polish.
+    // A rendering native window therefore receives both natural measurements
+    // together, after the complete polish pass. All other hosts stay live.
+    readonly property QtObject _naturalSize: QtObject {
+        id: naturalSize
+        readonly property real liveWidth: Math.max(
+            control.implicitContentWidth + control.leftPadding + control.rightPadding,
+            control.implicitHeaderWidth, control.implicitFooterWidth, IA.Appearance.metrics.dialogMinWidth)
+        readonly property real liveHeight: control.implicitContentHeight + control.topPadding + control.bottomPadding
+            + control.implicitHeaderHeight + control.implicitFooterHeight
+            + (control.implicitHeaderHeight > 0 ? control.spacing : 0)
+            + (control.implicitFooterHeight > 0 ? control.spacing : 0)
+        // Null unless Qt currently hosts the visible content in its own popup window.
+        readonly property Window host: {
+            if (!control._popupDirectionReady || !control.visible || control.popupType === T.Popup.Item)
+                return null;
+            const content = control.contentItem;
+            const candidate = content ? content.Window.window as Window : null;
+            return candidate !== control._hostGeometry.window ? candidate : null;
+        }
+        // The first completed polish pass proves that this host is rendering.
+        property bool rendering: false
+        property bool pending: false
+        property size settled: Qt.size(0, 0)
+        readonly property Connections frames: Connections {
+            target: naturalSize.host
+            enabled: naturalSize.host !== null && (!naturalSize.rendering || naturalSize.pending)
+            function onAfterAnimating(): void { naturalSize.settle(); }
+        }
+        function invalidate(): void {
+            if (!rendering || pending || host === null)
+                return;
+            pending = true;
+            host.update();
+        }
+        function settle(): void {
+            // Publishing can resize the content and invalidate the next pass.
+            pending = false;
+            settled = Qt.size(liveWidth, liveHeight);
+            rendering = true;
+        }
+        function followHost(): void {
+            rendering = false;
+            pending = false;
+        }
+        onLiveWidthChanged: invalidate()
+        onLiveHeightChanged: invalidate()
+        onHostChanged: followHost()
+    }
+    implicitWidth: naturalSize.rendering ? naturalSize.settled.width : naturalSize.liveWidth
+    implicitHeight: naturalSize.rendering ? naturalSize.settled.height : naturalSize.liveHeight
     height: Math.min(implicitHeight, _heightBudget)
-    horizontalPadding: appearance.horizontalPadding
-    verticalPadding: appearance.verticalPadding
+    // A dialog is a page of content; the tighter popup padding belongs to menus.
+    horizontalPadding: Math.max(appearance.horizontalPadding, IA.Appearance.metrics.spacingL)
+    // Full-width dividers end on the straight side edge, clear of the corners.
+    verticalPadding: Math.max(appearance.verticalPadding, appearance.controlRadius)
     spacing: appearance.spacing
     margins: IA.Appearance.metrics.spacingS
     font: appearance.resolvedFont
@@ -108,6 +158,15 @@ T.Dialog {
                 onClicked: control.reject()
             }
         }
+        IA.Separator {
+            objectName: "iaDialogTitleSeparator"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: control._separatorInset
+            anchors.rightMargin: control._separatorInset
+            anchors.bottom: parent.bottom
+            height: 1
+        }
     }
     contentItem: Item {
         implicitWidth: body.implicitWidth + scroll._lane
@@ -162,7 +221,7 @@ T.Dialog {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 height: 16
-                visible: topEdge.visible && !IA.Appearance.reducedMotion
+                visible: viewport.contentY > viewport.originY && !IA.Appearance.reducedMotion
                 gradient: Gradient {
                     GradientStop { position: 0; color: control.backgroundColor }
                     GradientStop { position: 1; color: "transparent" }
@@ -184,17 +243,20 @@ T.Dialog {
         IA.Separator {
             id: topEdge
             objectName: "iaDialogTopEdge"
-            x: -control.leftPadding
-            width: control.width
+            x: -control.leftPadding + control._separatorInset
+            width: control.width - 2 * control._separatorInset
             height: 1
+            // The default heading already owns the permanent boundary. Custom
+            // or absent headings keep the existing hidden-content fold line.
             visible: viewport.contentY > viewport.originY
+                && (control.header !== heading || !heading.visible)
         }
         IA.Separator {
             id: bottomEdge
             objectName: "iaDialogBottomEdge"
-            x: -control.leftPadding
+            x: -control.leftPadding + control._separatorInset
             y: parent.height - height
-            width: control.width
+            width: control.width - 2 * control._separatorInset
             height: 1
             visible: viewport.contentY + viewport.height < viewport.originY + viewport.contentHeight
         }
@@ -211,9 +273,12 @@ T.Dialog {
         bottomPadding: control.bottomPadding
         fontFamily: control.fontFamily
         fontPixelSize: control.fontPixelSize
-        fontWeight: control.fontWeight
+        fontWeight: appearance.actionWeight
     }
-    background: IA.ControlBackground { resolvedAppearance: appearance }
+    background: IA.PopupBackground {
+        resolvedAppearance: appearance
+        elevated: control.popupType === T.Popup.Item
+    }
     T.Overlay.modal: Rectangle { color: IA.Appearance.colors.scrim }
     T.Overlay.modeless: Rectangle { color: IA.Appearance.colors.scrim }
 }

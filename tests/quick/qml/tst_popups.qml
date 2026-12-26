@@ -57,6 +57,8 @@ Item {
         }
     }
     SignalSpy { id: rejectedSpy; signalName: "rejected" }
+    SignalSpy { id: applyClickSpy; signalName: "clicked" }
+    SignalSpy { id: appliedSpy; signalName: "applied" }
     // Like the existing playground host fixtures, a static Window is owned by
     // the fixture, not by QtTest's temporary-object destroy() queue.
     Window {
@@ -92,6 +94,8 @@ Item {
         }
 
         function cleanup(): void {
+            applyClickSpy.target = null;
+            appliedSpy.target = null;
             fixture.tooltip.close();
             fixture.submenu.close();
             fixture.menu.close();
@@ -200,6 +204,7 @@ Item {
             const label = findChild(row, "iaLabel") as Text;
             const shortcut = findChild(row, "iaShortcut") as Text;
             verify(label !== null && shortcut !== null);
+            verify(waitForPolish(TestProbe.hostWindow(row)));
             verify(TestProbe.render(row));
             const content = row.contentItem;
             const geometry = [row.x, row.y, row.width, row.height, row.implicitWidth, row.implicitHeight,
@@ -332,7 +337,7 @@ Item {
                 verify(button !== null);
                 const destructive = button.T.DialogButtonBox.buttonRole === T.DialogButtonBox.DestructiveRole;
                 const primary = expected !== T.DialogButtonBox.NoButton && button === box.standardButton(expected);
-                compare(button.tone, destructive ? IA.Presentation.Destructive
+                compare(button.tone, destructive ? IA.Presentation.QuietDestructive
                     : primary ? IA.Presentation.Primary : IA.Presentation.Neutral);
                 if (primary) {
                     ++primaryCount;
@@ -404,14 +409,14 @@ Item {
 
         function test_dialogHeadingAndEdges(data: var): void {
             IA.Appearance.input = {density: data.density, fontScale: data.scale,
-                tokens: {typography: {headingSize: 21, emphasisWeight: 650}, metrics: {popupPadding: 13}}};
+                tokens: {typography: {titleSize: 21, emphasisWeight: 650}, metrics: {popupPadding: 13}}};
             openWithKeyboard(fixture.dialogOpener, fixture.dialog, data.mode);
             const dialog = fixture.dialog;
             const title = findChild(dialog, "iaTitle") as IALabel;
             verify(title !== null);
             compare(title.font.pixelSize, Math.round(21 * data.scale));
             compare(title.font.weight, 650);
-            compare(dialog.standardButton(T.Dialog.Apply).font.pixelSize, Math.round(13 * data.scale));
+            compare(dialog.standardButton(T.Dialog.Apply).font.pixelSize, Math.round(14 * data.scale));
             assertDialogEdges(dialog);
             dialog.leftPadding = 17;
             dialog.rightPadding = 23;
@@ -426,7 +431,7 @@ Item {
             const localSize = dialog.fontPixelSize;
             const localWeight = dialog.fontWeight;
             IA.Appearance.input = {scheme: "dark", fontScale: 2,
-                tokens: {typography: {headingSize: 24, emphasisWeight: 700}}};
+                tokens: {typography: {titleSize: 24, emphasisWeight: 700}}};
             verify(TestProbe.render(dialog.contentItem));
             compare(title.font.pixelSize, Math.round(localSize));
             compare(title.font.weight, localWeight);
@@ -435,7 +440,7 @@ Item {
             verify(TestProbe.render(dialog.contentItem));
             compare(title.font.pixelSize, 48);
             compare(title.font.weight, 700);
-            compare(dialog.standardButton(T.Dialog.Apply).font.pixelSize, 26);
+            compare(dialog.standardButton(T.Dialog.Apply).font.pixelSize, 28);
         }
 
         function test_dialogWidthRole(): void {
@@ -457,6 +462,24 @@ Item {
                                 rows.push({tag: host.tag + "-" + scheme + "-" + contrast + "-" + rtl + (touch ? "-touch" : ""),
                                     mode: host.mode, scheme: scheme, contrast: contrast, rtl: rtl, touch: touch});
             return rows;
+        }
+
+        function checkRenderedViewport(dialog: IADialog, view: Flickable, requested: int, expected: real): void {
+            const host = TestProbe.hostWindow(view);
+            const native = dialog.popupType === T.Popup.Window;
+            tryVerify(function() {
+                return TestProbe.exposed(view) && dialog.width === requested
+                    && (!native || host.width === requested) && Math.abs(view.width - expected) <= 0.5;
+            });
+            // A swap can belong to a frame already in flight. A viewport grab
+            // starts with a new synchronization and completes after rendering.
+            let rendered = false;
+            verify(view.grabToImage(function(result) { rendered = result.url.toString().length > 0; }));
+            tryVerify(function() { return rendered; });
+            verify(TestProbe.render(view));
+            if (native) compare(host.width, requested);
+            compare(dialog.width, requested);
+            fuzzyCompare(view.width, expected, 0.5);
         }
 
         function test_dialogOwnedViewport(data: var): void {
@@ -492,7 +515,9 @@ Item {
             const gap = view.mapToItem(dialog.contentItem, 0, 0).y - top.y - top.height;
             fuzzyCompare(gap, IA.Appearance.metrics.spacingS, 0.5);
             fuzzyCompare(bottom.y - view.mapToItem(dialog.contentItem, 0, view.height).y, gap, 0.5);
-            fuzzyCompare(top.width, dialog.width, 0.5);
+            const frame = dialog.background as Rectangle;
+            verify(frame !== null);
+            fuzzyCompare(top.width + 2 * frame.border.width, dialog.width, 0.5);
             fuzzyCompare(topFade.mapToItem(view, 0, 0).x, 0, 0.5);
             fuzzyCompare(topFade.width, view.width, 0.5);
             fuzzyCompare(bottomFade.mapToItem(view, 0, 0).x, 0, 0.5);
@@ -529,24 +554,26 @@ Item {
             const beforeKey = view.contentY;
             verify(TestProbe.keyClick(scroll, Qt.Key_Down));
             tryVerify(function() { return view.contentY > beforeKey; });
-            compare(top.visible, true);
+            compare(top.visible, false, "Owned heading supplies the only top separator");
             compare(bottom.visible, true);
             compare(topFade.visible, true);
             fuzzyCompare(view.mapToItem(dialog.contentItem, 0, 0).y - top.y - top.height, gap, 0.5);
             verify(TestProbe.render(view));
             const root = TestProbe.hostWindow(view).contentItem;
             const pixels = grabImage(root);
-            const point = top.mapToItem(root, top.width / 2, 0.5);
+            const titleSeparator = findChild(dialog, "iaDialogTitleSeparator") as Rectangle;
+            verify(titleSeparator !== null && titleSeparator.visible);
+            const point = titleSeparator.mapToItem(root, titleSeparator.width / 2, 0.5);
             fuzzyCompare(pixels.pixel(Math.floor(point.x * pixels.width / root.width),
                 Math.floor(point.y * pixels.height / root.height)), IA.Appearance.colors.separator, 2,
-                "The hidden edge paints the real separator-role pixel");
+                "The owned title boundary paints the real separator-role pixel");
             const fadePoint = view.mapToItem(root, view.width / 2, 0.5);
             fuzzyCompare(pixels.pixel(Math.floor(fadePoint.x * pixels.width / root.width),
                 Math.floor(fadePoint.y * pixels.height / root.height)), dialog.backgroundColor, 10,
                 "The inward fade paints the resolved surface over real contrasting body pixels");
             view.contentY = view.originY + view.contentHeight - view.height;
             verify(TestProbe.render(view));
-            compare(top.visible, true);
+            compare(top.visible, false, "No duplicate top separator at the end");
             compare(bottom.visible, false);
             compare(bottomFade.visible, false);
             const lastPoint = last.mapToItem(view, 0, 0);
@@ -558,14 +585,14 @@ Item {
             IA.Appearance.input = {scheme: data.scheme, contrast: data.contrast, reducedMotion: true,
                 density: data.touch ? "touch" : "compact", fontScale: data.touch ? 1.5 : 1};
             verify(TestProbe.render(view));
-            compare(top.visible, true);
+            compare(top.visible, false, "Reduced motion retains just the permanent title separator");
             compare(topFade.visible, false);
             compare(last.text, "Final field");
             compare(last.selectedText, selected);
             verify(last.activeFocus);
             compare(draft.text, "Retained draft");
             dialog.width = 340;
-            verify(TestProbe.render(view));
+            checkRenderedViewport(dialog, view, 340, width - 40);
             fuzzyCompare(body.width, view.width, 0.5);
             fuzzyCompare(scroll.width - view.width, lane, 0.5);
             const heading = findChild(dialog, "iaTitle") as IALabel;
@@ -573,7 +600,7 @@ Item {
             dialog.width = 380;
             dialog.rows = 1;
             tryVerify(function() { return view.contentHeight <= view.height + 0.5; });
-            verify(TestProbe.render(view));
+            checkRenderedViewport(dialog, view, 380, width);
             compare(top.visible, false);
             compare(bottom.visible, false);
             fuzzyCompare(view.width, width, 0.5);
@@ -584,7 +611,7 @@ Item {
             fixture.height = 640;
             dialog.height = 220;
             dialog.width = 340;
-            verify(TestProbe.render(view));
+            checkRenderedViewport(dialog, view, 340, width - 40);
             fuzzyCompare(dialog.height, 220, 0.5, "Explicit consumer height remains authoritative");
             const naturalWidth = dialog.implicitWidth;
             dialog.title += " with substantially more natural title width";
@@ -694,7 +721,21 @@ Item {
             const cancel = fixture.dialog.standardButton(T.Dialog.Cancel);
             verify(apply !== null && cancel !== null);
             verify(findChild(apply, "iaLabel") !== null, "Standard dialog buttons use IA visuals");
+            tryVerify(function() { return TestProbe.exposed(apply); });
+            const host = TestProbe.hostWindow(apply);
+            verify(waitForPolish(host));
+            verify(TestProbe.render(apply));
+            const hit = apply.mapToItem(host.contentItem, apply.width / 2, apply.height / 2);
+            verify(apply.visible && apply.enabled && apply.width > 0 && apply.height > 0);
+            verify(host.contentItem.contains(hit), "The Apply click is inside the rendered host");
+            compare(fixture.dialogEditor.text, "Avery Stone");
+            applyClickSpy.target = apply;
+            appliedSpy.target = fixture.dialog;
+            applyClickSpy.clear();
+            appliedSpy.clear();
             click(apply);
+            compare(applyClickSpy.count, 1);
+            compare(appliedSpy.count, 1);
             compare(fixture.committedSummary.text, "Saved: Avery Stone");
             verify(fixture.dialog.visible, "Apply commits without dismissing the dialog");
             click(fixture.dialogEditor);
@@ -772,19 +813,16 @@ Item {
             verify(background !== null && footer !== null);
             verify(footer.visible && footer.height > 0);
             const root = TestProbe.hostWindow(dialog.contentItem).contentItem;
+            const originalX = dialog.x, originalY = dialog.y;
 
             for (const customized of [false, true]) {
+                dialog.x = originalX; dialog.y = originalY;
                 if (customized) {
                     dialog.backgroundColor = "#d6e2ef";
                     dialog.borderColor = "#27445e";
                     IA.Appearance.input = {scheme: data.scheme === "light" ? "dark" : "light"};
                 }
                 verify(TestProbe.render(background));
-                // Grab the host root: Qt 6.8 grabImage uses local rather than scene x/y.
-                const pixels = grabImage(root);
-                verify(pixels.width > 0 && pixels.height > 0);
-                const scaleX = pixels.width / root.width;
-                const scaleY = pixels.height / root.height;
                 const footerCenter = footer.mapToItem(background, footer.width / 2, footer.height / 2);
                 const halfBorder = background.border.width / 2;
                 verify(halfBorder > 0);
@@ -795,10 +833,37 @@ Item {
                     {x: dialog.leftPadding + background.radius, y: footerCenter.y,
                      color: dialog.backgroundColor, edge: "surface beneath the footer"}
                 ];
-                for (const sample of samples) {
-                    const point = background.mapToItem(root, sample.x, sample.y);
-                    fuzzyCompare(pixels.pixel(Math.floor(point.x * scaleX), Math.floor(point.y * scaleY)),
-                                 sample.color, 2, sample.edge + (customized ? " with local appearance" : ""));
+                for (const aligned of [false, true]) {
+                    if (aligned) {
+                        // Full coverage is only expected when native Rectangle
+                        // edges coincide with physical pixels. Item centering
+                        // legitimately gives an odd-height dialog a half-pixel y.
+                        const origin = background.mapToItem(root, 0, 0);
+                        const dpr = TestProbe.effectiveDpr(background);
+                        dialog.x += Math.round(origin.x * dpr) / dpr - origin.x;
+                        dialog.y += Math.round(origin.y * dpr) / dpr - origin.y;
+                    }
+                    verify(TestProbe.render(background));
+                    // Capture the same real native background without footer
+                    // paint, retaining allocation and all fractional geometry.
+                    footer.opacity = 0;
+                    verify(TestProbe.render(background));
+                    const uncovered = grabImage(root);
+                    footer.opacity = 1;
+                    verify(TestProbe.render(background));
+                    const pixels = grabImage(root);
+                    verify(pixels.width > 0 && pixels.height > 0);
+                    const scaleX = pixels.width / root.width;
+                    const scaleY = pixels.height / root.height;
+                    for (const sample of samples) {
+                        const point = background.mapToItem(root, sample.x, sample.y);
+                        const x = Math.floor(point.x * scaleX), y = Math.floor(point.y * scaleY);
+                        compare(pixels.pixel(x, y), uncovered.pixel(x, y),
+                            sample.edge + " is unchanged by footer paint, including fractional coverage");
+                        if (aligned)
+                            fuzzyCompare(pixels.pixel(x, y), sample.color, 2,
+                                sample.edge + (customized ? " with local appearance" : ""));
+                    }
                 }
             }
         }

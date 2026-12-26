@@ -32,7 +32,10 @@ T.Popup {
     font: appearance.resolvedFont
     popupType: T.Popup.Item
     contentItem: Item { }
-    background: IA.ControlBackground { resolvedAppearance: appearance }
+    background: IA.PopupBackground {
+        resolvedAppearance: appearance
+        elevated: control.popupType === T.Popup.Item
+    }
     T.Overlay.modal: Rectangle { color: IA.Appearance.colors.scrim }
     T.Overlay.modeless: Rectangle { color: IA.Appearance.colors.scrim }
 }

@@ -25,7 +25,7 @@ T.AbstractButton {
     property alias minimumHeight: appearance.minimumHeight
     readonly property alias appearanceDiagnostics: appearance.diagnostics
     function resetAppearance(): void { appearance.resetOverrides(); }
-    IA.ControlAppearance { id: appearance; source: IA.Appearance; family: "tab" }
+    IA.ControlAppearance { id: appearance; source: IA.Appearance; family: "segment" }
     checkable: true
     Accessible.role: Accessible.RadioButton
     Accessible.name: control.text
@@ -36,12 +36,17 @@ T.AbstractButton {
     spacing: appearance.spacing
     font: appearance.resolvedFont
     hoverEnabled: true
+    // Room for the selected face's lift inside its own slot, never past its clip.
+    topInset: IA.Appearance.metrics.hairlineWidth
+    bottomInset: IA.Appearance.metrics.hairlineWidth
     icon.width: IA.Appearance.metrics.iconSize
     icon.height: IA.Appearance.metrics.iconSize
     icon.color: surface.foregroundColor
-    contentItem: IA.IconLabel {
+    contentItem: IA.SelectableLabel {
         text: control.text
-        font: control.font
+        regularFont: control.font
+        emphasisWeight: appearance.headingWeight
+        emphasized: control.checked
         color: surface.foregroundColor
         iconName: control.icon.name
         iconSource: IA.IconSource.resolve(control, control.icon.source)
@@ -53,9 +58,9 @@ T.AbstractButton {
         spacing: control.spacing
         mirrored: control.mirrored
     }
-    background: IA.SegmentBackground {
+    background: IA.ControlBackground {
         id: surface
-        mirrored: control.mirrored
+        lifted: control.checked
         resolvedAppearance: appearance
         controlEnabled: control.enabled
         down: control.down

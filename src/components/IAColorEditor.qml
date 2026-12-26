@@ -77,12 +77,8 @@ Item {
                 }
             }
         }
-        handle: IA.ControlBackground {
-            objectName: "iaThumb"
+        handle: IA.ValueThumb {
             resolvedAppearance: railAppearance
-            implicitWidth: IA.Appearance.metrics.sliderThumbSize
-            implicitHeight: implicitWidth
-            radius: width / 2
             controlEnabled: rail.enabled
             down: rail.pressed
             hovered: rail.hovered

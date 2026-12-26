@@ -7,12 +7,16 @@ Ordinary Qt Controls are not an IA fallback.
 | # | Family | Implemented For The Overview |
 |---|---|---|
 | 1 | Actions and navigation | IAButton, IAToolButton, IAToolBar, IAToolSeparator, IATabBar, IATabButton |
-| 2 | Text and forms | IALabel, IATextField |
+| 2 | Text and forms | IALabel, IATextField, IAComboBox |
 | 3 | Choices | IACheckBox, IARadioButton, IASwitch (leading/trailing), IASegmentedControl, IASegmentedButton |
 | 4 | Lists and scrolling | IAItemDelegate, IAScrollView, IAScrollBar |
 | 5 | Values | IASlider, IAProgressBar, IAColorWell, IAColorPlane |
 | 6 | Surfaces and overlays | IAPane, IAFrame, IAMenu, IAMenuItem, IAMenuSeparator, IAPopup, IADialog, IADialogButtonBox, standalone IAToolTip |
 | 7 | Compositions | IAFieldRow, IASettingsRow, IAStatusBanner, IAEmptyState, IAColorEditor, IAColorDialog |
+
+The default appearance is Satin; its shared drawing lives in Foundation
+(`ControlBackground`, `PopupBackground`, `TabBackground`, `ValueThumb`,
+`ChoiceIndicator`, `SelectableLabel`) and is described in [Appearance](appearance.md).
 
 Menu delegates, submenu arrows/checkmarks, dialog footer buttons, scroll bars,
 focus treatment, and source/name icons are supplied by the library rather than
@@ -35,7 +39,7 @@ button box. Applications retain color authority through `colorValue` and the
 user-only `colorEdited` callback. Public Qt accessible-interface checks are not
 AT-SPI/Orca proof.
 
-Planned controls: IARoundButton, IATextArea, IAComboBox, IASpinBox,
+Planned controls: IARoundButton, IATextArea, IASpinBox,
 IACheckDelegate, IARadioDelegate, IASwitchDelegate,
 IAScrollIndicator, IARangeSlider, IABusyIndicator, IAApplicationWindow,
 IAPage, IAGroupBox, IAMenuBar, IAMenuBarItem and the attached-tooltip helper.

@@ -20,6 +20,7 @@ Text {
     property real visualPosition: checked ? 1 : 0
     readonly property alias indicator: mark
     objectName: "iaLabel"
+    anchors.alignWhenCentered: false
     LayoutMirroring.enabled: false
     leftPadding: indicatorOnLeft ? mark.width + (text.length ? spacing : 0) : 0
     rightPadding: !indicatorOnLeft ? mark.width + (text.length ? spacing : 0) : 0
@@ -44,6 +45,7 @@ Text {
         focused: root.focused
         visualPosition: root.visualPosition
         anchors.left: root.left
+        anchors.alignWhenCentered: false
         anchors.verticalCenter: root.verticalCenter
     }
 }

@@ -20,6 +20,12 @@ Item {
             Column { width:parent.width; IATextField { width:parent.width; text:"Retained draft" } }
         }
     }
+    // The body does not fill its parent, so only real content sets the natural
+    // width and the dialog can shrink again after a local font reset.
+    Component {
+        id: naturalDialogComponent
+        IADialog { title:"Shared footer"; IALabel { text:"Short body" } }
+    }
     // Native template baseline for vertical invalidation only, not a second IA
     // implementation: no appearance, semantic-query or principal-action policy.
     Component {
@@ -44,14 +50,34 @@ Item {
     TestCase {
         name:"DialogButtonBoxLayout"
         when:windowShown
+        property bool sourceMirroring: false
+        property bool sourceInheritance: false
         function init(): void {
+            const root=scene.Window.window.contentItem;
+            sourceMirroring=root.LayoutMirroring.enabled;
+            sourceInheritance=root.LayoutMirroring.childrenInherit;
             IA.Appearance.input={scheme:"light",contrast:"normal",reducedMotion:true};
             scene.LayoutMirroring.enabled=false;
             scene.LayoutMirroring.childrenInherit=true;
             failOnWarning(/.*([Aa]nchor|[Bb]inding loop|[Pp]olish.*loop).*/);
         }
+        function cleanup(): void {
+            const root=scene.Window.window.contentItem;
+            root.LayoutMirroring.enabled=sourceMirroring;
+            root.LayoutMirroring.childrenInherit=sourceInheritance;
+        }
+        function setSourceDirection(rtl: bool): void {
+            // Popups inherit through the source window's overlay, a sibling of
+            // scene, so the direction belongs on their shared content root.
+            const root=scene.Window.window.contentItem;
+            root.LayoutMirroring.enabled=rtl;
+            root.LayoutMirroring.childrenInherit=true;
+        }
         function frame(box): void {
             tryVerify(function() { return TestProbe.exposed(box); });
+            // The next swap can belong to a frame synchronized before the last
+            // change, so its layout must finish polishing on this host first.
+            verify(waitForPolish(TestProbe.hostWindow(box)));
             verify(TestProbe.render(box));
         }
         function near(a,b,label): void { fuzzyCompare(a,b,0.5,label); }
@@ -84,7 +110,9 @@ Item {
             near(box.contentWidth,Math.max(actual,box.availableWidth),"allocated public content width");
             near(box.implicitWidth,((box.alignment & Qt.AlignHorizontal_Mask) ? actual : box.implicitContentWidth)
                 +box.leftPadding+box.rightPadding,"natural width is not stretched allocation");
-            compare(box.currentIndex,row.currentIndex,"native index owners agree");
+            // Qt's container and view exchange a rebuilt model's index after its
+            // first frame; only the geometry above must be right immediately.
+            tryVerify(() => box.currentIndex === row.currentIndex,5000,"native index owners agree");
             compare(box.currentItem,row.currentItem,"native currentItem owners agree");
             if (!box.count) return;
             let first=Infinity,last=-Infinity;
@@ -108,7 +136,7 @@ Item {
         function test_alignment(data): void {
             const box=createTemporaryObject(boxComponent,scene,{standardButtons:T.DialogButtonBox.Ok|T.DialogButtonBox.Cancel});
             verify(box !== null); frame(box);
-            near(box.itemAt(0).height,30,"first-frame native button height");
+            near(box.itemAt(0).height,32,"first-frame native button height");
             box.alignment=data.alignment;
             mirrors(box,data.root,data.row);
             box.leftPadding=13; box.rightPadding=27;
@@ -147,7 +175,7 @@ Item {
             const box=createTemporaryObject(boxComponent,scene,{standardButtons:T.DialogButtonBox.Close});
             verify(box !== null); frame(box);
             compare(box.currentIndex,-1); compare(box.contentItem.currentIndex,-1);
-            near(box.itemAt(0).height,30,"cold Close height");
+            near(box.itemAt(0).height,32,"cold Close height");
             replaceStandardButtons(box,T.DialogButtonBox.Ok|T.DialogButtonBox.Cancel);
             assertGeometry(box);
             compare(box.currentIndex,0); compare(box.currentItem,box.itemAt(0));
@@ -183,7 +211,17 @@ Item {
             verify(!box.hasRejectAction);
             custom.T.DialogButtonBox.buttonRole=T.DialogButtonBox.RejectRole;
             verify(box.hasRejectAction);
-            box.removeItem(custom); assertGeometry(box); verify(!box.hasRejectAction);
+            let destroyed=false;
+            custom.Component.destruction.connect(function() { destroyed=true; });
+            box.removeItem(custom);
+            // Qt 6.12 can discard the pending index change when the delegate's
+            // deleteLater wins before the first empty frame (reproduced on the
+            // original test), so render that frame before yielding to Qt.
+            verify(TestProbe.captureDataUrl(box,0).length>0);
+            assertGeometry(box); verify(!box.hasRejectAction);
+            compare(box.currentIndex,-1); compare(box.contentItem.currentIndex,-1);
+            compare(box.currentItem,null); compare(box.contentItem.currentItem,null);
+            tryVerify(() => destroyed,5000,"removed button is actually deleted");
         }
         function test_nativeVerticalInvalidation(): void {
             const box=createTemporaryObject(boxComponent,scene,{standardButtons:T.DialogButtonBox.NoButton,
@@ -213,6 +251,165 @@ Item {
             compareNative(); compareNative();
             for (const owner of [box,native]) { owner.removeItem(owner.itemAt(1)); owner.removeItem(owner.itemAt(0)); }
         }
+        function test_renamedStandardButton_data(): var {
+            const rows=[];
+            for (const mode of [T.Popup.Item,T.Popup.Window])
+                for (const rtl of [false,true])
+                    for (const fixed of [false,true])
+                        rows.push({tag:mode+"-"+rtl+"-"+fixed,mode:mode,rtl:rtl,fixed:fixed});
+            return rows;
+        }
+        function checkNaturalWindow(dialog: IADialog, box: IADialogButtonBox): void {
+            // A previous native configure can still be pending when the
+            // button model changes. Finish this resize before the next one.
+            const host=TestProbe.hostWindow(box);
+            tryVerify(() => TestProbe.exposed(box) && dialog.width >= box.implicitWidth-0.5
+                && Math.abs(host.width-dialog.width) <= 0.5);
+            let rendered=false;
+            verify(box.grabToImage(result => { rendered=result.url.toString().length > 0; }));
+            tryVerify(() => rendered);
+            near(host.width,dialog.width,"native window shows the new footer width");
+        }
+        function test_renamedStandardButton(data): void {
+            setSourceDirection(data.rtl);
+            const dialog=createTemporaryObject(dialogComponent,scene,{parent:scene,popupType:data.mode,
+                standardButtons:T.Dialog.Ok|T.Dialog.Cancel});
+            verify(dialog !== null);
+            // The component has completed and the native standard model exists
+            // before the application assigns its actual action caption.
+            const box=dialog.footer;
+            let ok=box.standardButton(T.DialogButtonBox.Ok);
+            verify(ok !== null);
+            ok.text="Add source";
+            dialog.width=data.fixed ? 340 : Qt.binding(() => Math.max(340,dialog.implicitWidth));
+            dialog.open(); tryCompare(dialog,"opened",true);
+            try {
+                if (data.mode === T.Popup.Window)
+                    verify(TestProbe.hostWindow(box) !== TestProbe.hostWindow(scene),"real Window hosting");
+                compare(box.mirrored,data.rtl,"footer inherits the source window direction");
+                for (const scale of [1,1.5,1]) {
+                    IA.Appearance.input={fontScale:scale,reducedMotion:true};
+                    for (const caption of ["Add source","Add selected source","Add","Add source"]) {
+                        ok.text=caption;
+                        assertGeometry(box);
+                        near(ok.width,ok.implicitWidth,"renamed native button tracks its natural caption width");
+                        if (!data.fixed) {
+                            if (data.mode === T.Popup.Window)
+                                checkNaturalWindow(dialog,box);
+                            verify(dialog.width >= box.implicitWidth-0.5,"natural dialog grows with actual footer extent");
+                            verify(extent(box) <= box.availableWidth+0.5,"natural footer contains its buttons");
+                        } else near(dialog.width,340,"explicit dialog width stays caller-owned");
+                        const before=ok.width;
+                        box.fontPixelSize=box.fontPixelSize+2;
+                        assertGeometry(box);
+                        if (!data.fixed && data.mode === T.Popup.Window)
+                            checkNaturalWindow(dialog,box);
+                        verify(ok.width >= before,"live local font reaches the actual standard button");
+                        box.resetAppearance();
+                        // The reset is its own native resize; finish it before
+                        // the next caption or font scale starts another one.
+                        assertGeometry(box);
+                        near(ok.width,before,"reset restores the inherited button width");
+                        if (!data.fixed && data.mode === T.Popup.Window)
+                            checkNaturalWindow(dialog,box);
+                        else if (data.fixed)
+                            near(dialog.width,340,"reset keeps the explicit dialog width");
+                    }
+                }
+                box.standardButtons=T.DialogButtonBox.Ok|T.DialogButtonBox.Cancel|T.DialogButtonBox.Apply;
+                assertGeometry(box);
+                // Qt rebuilds standard delegates when this bitmask changes.
+                // Reapply the consumer caption to the new public standard button.
+                ok=box.standardButton(T.DialogButtonBox.Ok);
+                verify(ok !== null); ok.text="Add source"; assertGeometry(box);
+                const custom=createTemporaryObject(customComponent,box,{text:"Custom action",width:120});
+                verify(custom !== null); box.addItem(custom); assertGeometry(box);
+                box.removeItem(custom); assertGeometry(box);
+                compare(box.standardButton(T.DialogButtonBox.Ok),ok,"custom mutation keeps the native standard item");
+                compare(ok.text,"Add source","custom mutation retains the renamed caption");
+                box.standardButtons=T.DialogButtonBox.Ok|T.DialogButtonBox.Cancel;
+                ok=box.standardButton(T.DialogButtonBox.Ok);
+                verify(ok !== null); ok.text="Add source";
+                assertGeometry(box);
+                near(ok.width,ok.implicitWidth,"final rename remains naturally sized");
+            } finally { dialog.close(); }
+        }
+        function test_windowSizePublication_data(): var {
+            return [{tag:"natural-ltr",rtl:false,fixed:false},{tag:"natural-rtl",rtl:true,fixed:false},
+                {tag:"fixed-ltr",rtl:false,fixed:true},{tag:"fixed-rtl",rtl:true,fixed:true}];
+        }
+        function footerWidth(box: IADialogButtonBox): real {
+            return extent(box)+box.leftPadding+box.rightPadding;
+        }
+        function checkSettledWindow(dialog: IADialog, box: IADialogButtonBox, fixed: bool): void {
+            assertGeometry(box);
+            // Measure the real buttons, not the dialog's own published result.
+            const host=TestProbe.hostWindow(box), width=fixed ? 340 : Math.max(340,footerWidth(box));
+            tryVerify(() => TestProbe.exposed(box) && Math.abs(dialog.width-width) <= 0.5
+                && Math.abs(dialog.height-dialog.implicitHeight) <= 0.5
+                && Math.abs(host.width-dialog.width) <= 0.5 && Math.abs(host.height-dialog.height) <= 0.5);
+            // The grab synchronizes the settled size; the following swap shows it.
+            let rendered=false;
+            verify(box.grabToImage(result => { rendered=result.url.toString().length > 0; }));
+            tryVerify(() => rendered);
+            verify(TestProbe.render(box));
+            near(dialog.width,width,"rendered dialog keeps its final width");
+            near(dialog.height,dialog.implicitHeight,"rendered dialog keeps its final height");
+            near(host.width,width,"rendered native window keeps the final width");
+            near(host.height,dialog.height,"rendered native window keeps the final height");
+        }
+        function checkSinglePublication(dialog: IADialog, box: IADialogButtonBox, fixed: bool, change: var): void {
+            const host=TestProbe.hostWindow(box), widths=[], heights=[];
+            const oldHeight=host.height, oldFooterHeight=box.height;
+            const recordWidth=function() { widths.push(host.width); };
+            const recordHeight=function() { heights.push(host.height); };
+            host.widthChanged.connect(recordWidth);
+            host.heightChanged.connect(recordHeight);
+            try {
+                change();
+                compare(widths.length,0,"no native width published inside the setter");
+                compare(heights.length,0,"no native height published inside the setter");
+                checkSettledWindow(dialog,box,fixed);
+                compare(widths.length,fixed ? 0 : 1,"native width publications: "+widths.join(","));
+                compare(heights.length,1,"native height publications: "+heights.join(","));
+                if (!fixed)
+                    near(widths[0],footerWidth(box),"only the final measured width is published");
+                near(heights[0]-oldHeight,box.height-oldFooterHeight,"only the final footer height is published");
+            } finally {
+                host.widthChanged.disconnect(recordWidth);
+                host.heightChanged.disconnect(recordHeight);
+            }
+        }
+        function test_windowSizePublication(data): void {
+            IA.Appearance.input={fontScale:1.5,reducedMotion:true};
+            setSourceDirection(data.rtl);
+            const dialog=createTemporaryObject(naturalDialogComponent,scene,{parent:scene,popupType:T.Popup.Window,
+                standardButtons:T.Dialog.Ok|T.Dialog.Cancel});
+            verify(dialog !== null);
+            const box=dialog.footer, ok=box.standardButton(T.DialogButtonBox.Ok);
+            const cancel=box.standardButton(T.DialogButtonBox.Cancel);
+            verify(ok !== null && cancel !== null);
+            ok.text="Add selected source";
+            dialog.width=data.fixed ? 340 : Qt.binding(() => Math.max(340,dialog.implicitWidth));
+            dialog.open(); tryCompare(dialog,"opened",true);
+            try {
+                const host=TestProbe.hostWindow(box);
+                verify(host !== TestProbe.hostWindow(scene),"real Window hosting");
+                compare(box.mirrored,data.rtl,"footer inherits the source window direction");
+                checkSettledWindow(dialog,box,data.fixed);
+                const width=host.width, height=host.height, okWidth=ok.width, cancelWidth=cancel.width;
+                verify(footerWidth(box) > 340,"footer exceeds the caller minimum before the change");
+                checkSinglePublication(dialog,box,data.fixed,() => { box.fontPixelSize=box.fontPixelSize+2; });
+                verify(ok.width > okWidth && cancel.width > cancelWidth,"both real buttons grow");
+                verify(host.height > height,"native height grows");
+                if (!data.fixed) verify(host.width > width,"native width grows");
+                checkSinglePublication(dialog,box,data.fixed,() => { box.resetAppearance(); });
+                near(ok.width,okWidth,"reset restores the first button");
+                near(cancel.width,cancelWidth,"reset restores the second button");
+                compare(host.width,width,"reset restores the native width");
+                compare(host.height,height,"reset restores the native height");
+            } finally { dialog.close(); }
+        }
         function test_dialogModes_data(): var {
             const rows=[];
             for (const mode of [T.Popup.Item,T.Popup.Window])
@@ -221,19 +418,20 @@ Item {
             return rows;
         }
         function test_dialogModes(data): void {
-            scene.LayoutMirroring.enabled=data.rtl;
+            setSourceDirection(data.rtl);
             const properties={parent:scene,popupType:data.mode,standardButtons:T.Dialog.Close};
             if (data.fixed) properties.height=260;
             const dialog=createTemporaryObject(dialogComponent,scene,properties);
             verify(dialog !== null);
             try {
                 dialog.open(); tryCompare(dialog,"opened",true); frame(dialog.footer);
+                compare(dialog.footer.mirrored,data.rtl,"first popup frame inherits the source window direction");
                 const host=TestProbe.hostWindow(dialog.contentItem);
                 if (data.mode === T.Popup.Window) {
                     verify(host !== TestProbe.hostWindow(scene),"real Window host, not Item fallback");
                     near(host.width,dialog.width,"first Window width"); near(host.height,dialog.height,"first Window height");
                 }
-                near(dialog.footer.itemAt(0).height,30,"first popup frame native button height");
+                near(dialog.footer.itemAt(0).height,32,"first popup frame native button height");
                 for (const rtl of [false,true,false]) {
                     dialog.contentItem.parent.LayoutMirroring.enabled=rtl;
                     dialog.contentItem.parent.LayoutMirroring.childrenInherit=true;

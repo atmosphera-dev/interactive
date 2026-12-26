@@ -36,6 +36,13 @@ QColor ColorMath::feedbackSurface(const QColor &background, const QColor &foregr
     return blend(background, toward, amount);
 }
 
+QColor ColorMath::raisedFace(const QColor &face, const QColor &surround)
+{
+    const QColor lifted = blend(face, QColor(Qt::white), 0.05);
+    return luminance(composite(surround, QColor(Qt::white))) > luminance(composite(lifted, QColor(Qt::white)))
+        ? surround : lifted;
+}
+
 QColor ColorMath::composite(const QColor &foreground, const QColor &background)
 {
     const qreal alpha = foreground.alphaF() + background.alphaF() * (1 - foreground.alphaF());

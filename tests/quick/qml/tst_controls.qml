@@ -45,7 +45,7 @@ Item {
                 for (const name of names)
                     rows.push({tag: name, control: name, properties: properties.concat(["appearanceDiagnostics"])});
             }
-            add(["IAButton", "IAToolButton"], interaction.filter(function(name) { return name !== "pressedBackgroundColor"; }));
+            add(["IAButton", "IAToolButton"], interaction);
             add(["IAItemDelegate", "IAMenuItem", "IATabButton", "IACheckBox", "IARadioButton", "IASwitch"], interaction);
             add(["IAPane", "IAFrame", "IAMenu", "IAToolTip"], surface);
             add(["IAPopup", "IADialog"], surface.slice(0, 4).concat(["focusColor"], surface.slice(4)));

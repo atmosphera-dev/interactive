@@ -34,7 +34,7 @@ struct ControlAppearancePrivate {
 #define IA_NOTIFY_INDEX(type, name, upper, group, token) name,
         IA_CONTROL_PROPERTIES(IA_NOTIFY_INDEX)
 #undef IA_NOTIFY_INDEX
-        resolvedFont, headingPixelSize, headingWeight, stateTable, Count
+        resolvedFont, headingPixelSize, headingWeight, actionWeight, stateTable, Count
     };
     struct NotifiedValues {
         Appearance *source = nullptr;
@@ -47,6 +47,7 @@ struct ControlAppearancePrivate {
         QFont resolvedFont;
         qreal headingPixelSize = 0;
         int headingWeight = 0;
+        int actionWeight = 0;
         StateTable stateTable;
     } last;
     struct FontInputs {
@@ -178,7 +179,7 @@ qreal ControlAppearance::headingPixelSize() const
     const auto &state = *m_private;
     const auto &typography = state.sourceState ? state.sourceState->typography : state.defaults.typography;
     return state.noncolorOverrides.contains(ControlNoncolor::fontPixelSize)
-        ? fontPixelSize() : typography.headingSize;
+        ? fontPixelSize() : typography.*familyDescriptor(state.family).headingSize;
 }
 
 int ControlAppearance::headingWeight() const
@@ -187,6 +188,14 @@ int ControlAppearance::headingWeight() const
     const auto &typography = state.sourceState ? state.sourceState->typography : state.defaults.typography;
     return state.noncolorOverrides.contains(ControlNoncolor::fontWeight)
         ? fontWeight() : typography.emphasisWeight;
+}
+
+int ControlAppearance::actionWeight() const
+{
+    const auto &state = *m_private;
+    const auto &typography = state.sourceState ? state.sourceState->typography : state.defaults.typography;
+    return state.noncolorOverrides.contains(ControlNoncolor::fontWeight)
+        ? fontWeight() : typography.actionWeight;
 }
 
 void ControlAppearance::setSource(Appearance *source)
@@ -228,7 +237,7 @@ void ControlAppearance::setFamily(const QString &family)
 
 void ControlAppearance::setTone(Presentation::Tone tone)
 {
-    if (tone < Presentation::Auto || tone > Presentation::Caution) {
+    if (tone < Presentation::Auto || tone > Presentation::QuietDestructive) {
         m_private->invalidInputs.set(ControlInput::tone, TokenValidation::diagnostic(QStringLiteral("tone"),
             QStringLiteral("invalid-value"), QStringLiteral("Unknown tone; previous tone retained.")));
         resolve();
@@ -243,7 +252,7 @@ void ControlAppearance::setTone(Presentation::Tone tone)
 
 void ControlAppearance::setValidation(Presentation::Validation validation)
 {
-    if (validation < Presentation::None || validation > Presentation::Invalid) {
+    if (validation < Presentation::None || validation > Presentation::Valid) {
         m_private->invalidInputs.set(ControlInput::validation, TokenValidation::diagnostic(QStringLiteral("validation"),
             QStringLiteral("invalid-value"), QStringLiteral("Unknown validation; previous value retained.")));
         resolve();
@@ -338,8 +347,9 @@ void ControlAppearance::resolve(const PaletteUpdate &update, bool forceNoncolors
         dependencies.set(size_t(ColorRole::secondaryText));
     }
     if (state.family == ControlFamily::Choice) {
-        dependencies.set(size_t(ColorRole::control));
-        dependencies.set(size_t(ColorRole::disabledSurface));
+        for (const auto role : {ColorRole::control, ColorRole::disabledSurface,
+                 ColorRole::accentText, ColorRole::secondaryText})
+            dependencies.set(size_t(role));
     }
     if (state.family == ControlFamily::MenuItem) {
         dependencies.set(size_t(ColorRole::popup));
@@ -352,15 +362,15 @@ void ControlAppearance::resolve(const PaletteUpdate &update, bool forceNoncolors
         dependencies.set(size_t(ColorRole::accentPressed));
         dependencies.set(size_t(ColorRole::onAccent));
     }
-    if (state.family == ControlFamily::Tab) {
-        dependencies.set(size_t(ColorRole::control));
-        dependencies.set(size_t(ColorRole::controlHover));
-        dependencies.set(size_t(ColorRole::text));
+    if (state.family == ControlFamily::Segment) {
+        // Its finished track is the backdrop; the edge follows the scheme.
+        for (const auto role : {ColorRole::control, ColorRole::controlHover, ColorRole::text, ColorRole::outline, ColorRole::accentText})
+            dependencies.set(size_t(role));
     }
     const auto &before = *state.palette;
     const auto &after = *newest->palette;
     const bool colors = ((effective.changedRoles | effective.changedPresence) & dependencies).any()
-        || ((state.family == ControlFamily::Tab || state.family == ControlFamily::TabBar) && before.dark != after.dark)
+        || ((state.family == ControlFamily::Segment || state.family == ControlFamily::SegmentTrack) && before.dark != after.dark)
         || before.target != after.target || before.labelTarget != after.labelTarget
         || before.hoverBlend != after.hoverBlend || before.pressedBlend != after.pressedBlend;
     const bool noncolors = forceNoncolors || (effective.changedGroups & (MetricsGroup | TypographyGroup));
@@ -402,9 +412,10 @@ void ControlAppearance::resolveParts(bool colors, bool noncolors, bool selectors
         IA_CONTROL_NONCOLOR_PROPERTIES(IA_NONCOLOR_DEFAULT)
 #undef IA_NONCOLOR_DEFAULT
         candidate[size_t(ControlNoncolor::controlRadius)] = metrics.*descriptor.radius;
-        candidate[size_t(ControlNoncolor::horizontalPadding)] = metrics.*descriptor.horizontalPadding;
-        candidate[size_t(ControlNoncolor::verticalPadding)] = metrics.*descriptor.verticalPadding;
+        candidate[size_t(ControlNoncolor::horizontalPadding)] = descriptor.horizontalPadding ? metrics.*descriptor.horizontalPadding : qreal(0);
+        candidate[size_t(ControlNoncolor::verticalPadding)] = descriptor.verticalPadding ? metrics.*descriptor.verticalPadding : qreal(0);
         candidate[size_t(ControlNoncolor::fontPixelSize)] = typography.*descriptor.fontSize;
+        candidate[size_t(ControlNoncolor::fontWeight)] = typography.*descriptor.fontWeight;
         candidate[size_t(ControlNoncolor::minimumHeight)] = descriptor.height ? metrics.*descriptor.height : qreal(0);
         for (size_t i = 0; i < candidate.size(); ++i) {
             if (state.noncolorOverrides.presence.test(i))
@@ -471,6 +482,7 @@ void ControlAppearance::initializeNotifications()
     IA_INITIALIZE(resolvedFont, m_font)
     IA_INITIALIZE(headingPixelSize, headingPixelSize())
     IA_INITIALIZE(headingWeight, headingWeight())
+    IA_INITIALIZE(actionWeight, actionWeight())
     IA_INITIALIZE(stateTable, stateTable())
 #undef IA_INITIALIZE
     state.notificationsInitialized = true;
@@ -492,6 +504,7 @@ void ControlAppearance::installNotifications()
     IA_COMPARE(resolvedFont, m_font)
     IA_COMPARE(headingPixelSize, headingPixelSize())
     IA_COMPARE(headingWeight, headingWeight())
+    IA_COMPARE(actionWeight, actionWeight())
     IA_COMPARE(stateTable, stateTable())
 #undef IA_COMPARE
     span.setAux(quint32(Notification::Count));
@@ -529,6 +542,7 @@ void ControlAppearance::drainNotifications()
         IA_NOTIFY(resolvedFont, m_font)
         IA_NOTIFY(headingPixelSize, headingPixelSize())
         IA_NOTIFY(headingWeight, headingWeight())
+        IA_NOTIFY(actionWeight, actionWeight())
         IA_NOTIFY(stateTable, stateTable())
 #undef IA_NOTIFY
     }

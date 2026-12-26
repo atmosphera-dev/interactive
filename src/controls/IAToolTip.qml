@@ -42,8 +42,9 @@ T.ToolTip {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
     }
-    background: IA.ControlBackground {
+    background: IA.PopupBackground {
         resolvedAppearance: appearance
+        elevated: control.popupType === T.Popup.Item
         outlined: false
     }
 }

@@ -7,7 +7,7 @@ import InterActive.Foundation as IA
 
 Item {
     id: root
-    property PlaygroundState state: PlaygroundState
+    property PlaygroundState fixtureState: PlaygroundState
     // Accept every compatible QQuickWindow host, including QQuickView.
     property var pickerParentWindow: root.Window.window
     property Item accentMenuOpener: null
@@ -27,33 +27,37 @@ Item {
         {name: "Middle gray", hex: "#808080"},
         {name: "Light gray", hex: "#D0D0D0"}
     ]
-    readonly property string accentDisplayKey: state.opaqueAccentKey(IA.Appearance.colors.accent)
+    readonly property string accentDisplayKey: fixtureState.opaqueAccentKey(IA.Appearance.colors.accent)
     readonly property string accentDisplayName: {
         const preset = accentPresets.find(function(value) { return value.hex.toLowerCase() === root.accentDisplayKey; });
         return preset ? preset.name : "Custom";
     }
     readonly property bool currentAccentSaved: accentDisplayKey.length > 0
-        && accentDisplayName !== "Custom" && state.savedAccentKeys.indexOf(accentDisplayKey) >= 0
+        && accentDisplayName !== "Custom" && fixtureState.savedAccentKeys.indexOf(accentDisplayKey) >= 0
     implicitHeight: layout.implicitHeight
     implicitWidth: 600
 
     function openAccentPicker(): void { accentPicker.open(); }
+    function resetAccent(): void {
+        accentDraft = undefined;
+        fixtureState.resetAccentForCalibration();
+    }
     function openAmberPicker(): void { amberPicker.open(); }
     function openDangerPicker(): void { dangerPicker.open(); }
     function openAccentMenu(anchor: Item): void {
         accentMenuOpener = anchor;
-        root.state.refreshSavedAccents();
+        root.fixtureState.refreshSavedAccents();
         accentMenu.openFor(anchor);
     }
 
     AccentPaletteMenu {
         id: accentMenu
         presets: root.accentPresets
-        savedKeys: root.state.savedAccentKeys
+        savedKeys: root.fixtureState.savedAccentKeys
         currentDisplayKey: root.accentDisplayKey
         windowWidthBudget: root.accentMenuOpener && root.accentMenuOpener.Window.window
             ? root.accentMenuOpener.Window.window.width : root.width
-        onAccentSelected: value => root.state.setAppearanceToken("colors", "accent", value)
+        onAccentSelected: value => root.fixtureState.setAppearanceToken("colors", "accent", value)
         onCustomRequested: accentPicker.open()
         onOpenerFocusRequested: {
             if (root.accentMenuOpener)
@@ -62,21 +66,21 @@ Item {
     }
 
     function pickerTrace(kind: string, role: int): int {
-        return root.state.traceBridge.pickerHandlerBegin(kind === "sync"
+        return root.fixtureState.traceBridge.pickerHandlerBegin(kind === "sync"
             ? AppearanceTraceBridge.Synchronization : AppearanceTraceBridge.ColorHandler, role, 0);
     }
 
-    function endPickerTrace(token: int): void { root.state.traceBridge.pickerHandlerEnd(token, 0); }
+    function endPickerTrace(token: int): void { root.fixtureState.traceBridge.pickerHandlerEnd(token, 0); }
 
     readonly property bool hasActionSurfaceOverrides: {
-        const tokens = root.state.appearanceInput.tokens;
+        const tokens = root.fixtureState.appearanceInput.tokens;
         const colors = tokens ? tokens.colors : undefined;
         return colors !== undefined && (colors.primarySurface !== undefined
             || colors.cautionSurface !== undefined || colors.destructiveSurface !== undefined);
     }
 
     function applyAccentText(): void {
-        root.state.setAppearanceToken("colors", "accent", accentField.text);
+        root.fixtureState.setAppearanceToken("colors", "accent", accentField.text);
         root.accentDraft = undefined;
     }
 
@@ -96,7 +100,7 @@ Item {
                 Layout.minimumWidth: 0
                 Accessible.name: "Appearance"
                 currentIndex: IA.Appearance.scheme === "dark" ? 1 : 0
-                onActivated: index => root.state.setAppearanceOption("scheme", index === 1 ? "dark" : "light")
+                onActivated: index => root.fixtureState.setAppearanceOption("scheme", index === 1 ? "dark" : "light")
                 IASegmentedButton {
                     objectName: "appearanceLight"
                     text: "Light"
@@ -109,7 +113,7 @@ Item {
             IAButton {
                 objectName: "appearanceReset"
                 text: "Defaults"
-                onClicked: root.state.setAppearance({})
+                onClicked: root.fixtureState.setAppearance({})
             }
             Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
         }
@@ -133,18 +137,15 @@ Item {
                 itemSpacing: IA.Appearance.metrics.spacingS
                 swatchSize: IA.Appearance.metrics.iconSize
                 swatchBorderWidth: IA.Appearance.metrics.borderWidth
-                resetEnabled: root.state.hasAccentOverride || root.state.hasAmberCorrection
-                    || root.state.hasDangerCorrection || root.accentDraft !== undefined
+                resetEnabled: root.fixtureState.hasAccentOverride || root.fixtureState.hasAmberCorrection
+                    || root.fixtureState.hasDangerCorrection || root.accentDraft !== undefined
                 accessibleDescription: root.accentDisplayName + " " + String(IA.Appearance.colors.accent).toUpperCase()
                     + (root.currentAccentSaved ? ". Saved; still selectable." : ".")
                     + " Choose a preset or Custom for the live dialog. Reset also clears temporary Amber and Danger corrections."
                 traceBegin: function(kind) { return root.pickerTrace(kind, AppearanceTraceBridge.Accent); }
                 traceEnd: root.endPickerTrace
-                onColorSelected: value => root.state.setAppearanceToken("colors", "accent", value)
-                onResetRequested: {
-                    root.accentDraft = undefined;
-                    root.state.resetAccentForCalibration();
-                }
+                onColorSelected: value => root.fixtureState.setAppearanceToken("colors", "accent", value)
+                onResetRequested: root.resetAccent()
             }
             PaletteColorPicker {
                 id: amberPicker
@@ -158,12 +159,12 @@ Item {
                 itemSpacing: IA.Appearance.metrics.spacingS
                 swatchSize: IA.Appearance.metrics.iconSize
                 swatchBorderWidth: IA.Appearance.metrics.borderWidth
-                resetEnabled: root.state.hasAmberCorrection || root.state.hasAmberOverride
+                resetEnabled: root.fixtureState.hasAmberCorrection || root.fixtureState.hasAmberOverride
                 accessibleDescription: "Live warning/caution correction for this accent. Reset resumes underlying input or generation."
                 traceBegin: function(kind) { return root.pickerTrace(kind, AppearanceTraceBridge.Amber); }
                 traceEnd: root.endPickerTrace
-                onColorSelected: value => root.state.setSemanticCorrection("warning", value)
-                onResetRequested: root.state.resetSemanticCorrection("warning")
+                onColorSelected: value => root.fixtureState.setSemanticCorrection("warning", value)
+                onResetRequested: root.fixtureState.resetSemanticCorrection("warning")
             }
             PaletteColorPicker {
                 id: dangerPicker
@@ -177,39 +178,39 @@ Item {
                 itemSpacing: IA.Appearance.metrics.spacingS
                 swatchSize: IA.Appearance.metrics.iconSize
                 swatchBorderWidth: IA.Appearance.metrics.borderWidth
-                resetEnabled: root.state.hasDangerCorrection || root.state.hasDangerOverride
+                resetEnabled: root.fixtureState.hasDangerCorrection || root.fixtureState.hasDangerOverride
                 traceBegin: function(kind) { return root.pickerTrace(kind, AppearanceTraceBridge.Danger); }
                 traceEnd: root.endPickerTrace
-                onColorSelected: value => root.state.setSemanticCorrection("error", value)
-                onResetRequested: root.state.resetSemanticCorrection("error")
+                onColorSelected: value => root.fixtureState.setSemanticCorrection("error", value)
+                onResetRequested: root.fixtureState.resetSemanticCorrection("error")
             }
             RowLayout {
                 objectName: "amberColorWellRow"
                 spacing: IA.Appearance.metrics.spacingS
-                IALabel { text: "Amber"; Layout.alignment: Qt.AlignVCenter }
+                GalleryLabel { text: "Amber"; Layout.alignment: Qt.AlignVCenter }
                 IAColorWell {
                     objectName: "amberColorWell"
                     label: "Amber"
                     Layout.alignment: Qt.AlignVCenter
                     colorValue: IA.Appearance.colors.warning
                     presets: root.accentPresets
-                    onColorSelected: value => root.state.setSemanticCorrection("warning", value)
-                    onDefaultRequested: root.state.resetSemanticCorrection("warning")
+                    onColorSelected: value => root.fixtureState.setSemanticCorrection("warning", value)
+                    onDefaultRequested: root.fixtureState.resetSemanticCorrection("warning")
                     onCustomColorRequested: amberPicker.open()
                 }
             }
             RowLayout {
                 objectName: "dangerColorWellRow"
                 spacing: IA.Appearance.metrics.spacingS
-                IALabel { text: "Danger"; Layout.alignment: Qt.AlignVCenter }
+                GalleryLabel { text: "Danger"; Layout.alignment: Qt.AlignVCenter }
                 IAColorWell {
                     objectName: "dangerColorWell"
                     label: "Danger"
                     Layout.alignment: Qt.AlignVCenter
                     colorValue: IA.Appearance.colors.error
                     presets: root.accentPresets
-                    onColorSelected: value => root.state.setSemanticCorrection("error", value)
-                    onDefaultRequested: root.state.resetSemanticCorrection("error")
+                    onColorSelected: value => root.fixtureState.setSemanticCorrection("error", value)
+                    onDefaultRequested: root.fixtureState.resetSemanticCorrection("error")
                     onCustomColorRequested: dangerPicker.open()
                 }
             }
@@ -217,7 +218,7 @@ Item {
                 objectName: "savePaletteButton"
                 text: "Save"
                 Accessible.description: "Append the three applied root colors to the calibration text file."
-                onClicked: root.state.savePaletteSample()
+                onClicked: root.fixtureState.savePaletteSample()
             }
         }
         ColumnLayout {
@@ -235,7 +236,7 @@ Item {
                 text: "Touch targets"
                 indicatorPosition: IA.Presentation.Trailing
                 checked: IA.Appearance.density === "touch"
-                onToggled: root.state.setAppearanceOption("density", checked ? "touch" : "compact")
+                onToggled: root.fixtureState.setAppearanceOption("density", checked ? "touch" : "compact")
             }
             IASwitch {
                 objectName: "appearanceContrast"
@@ -244,7 +245,7 @@ Item {
                 text: "7:1 preview"
                 indicatorPosition: IA.Presentation.Trailing
                 checked: IA.Appearance.contrast === "high"
-                onToggled: root.state.setAppearanceOption("contrast", checked ? "high" : "normal")
+                onToggled: root.fixtureState.setAppearanceOption("contrast", checked ? "high" : "normal")
             }
             IASwitch {
                 id: inputButton
@@ -261,27 +262,27 @@ Item {
                 text: "Reduced motion"
                 indicatorPosition: IA.Presentation.Trailing
                 checked: IA.Appearance.reducedMotion
-                onToggled: root.state.setAppearanceOption("reducedMotion", checked)
+                onToggled: root.fixtureState.setAppearanceOption("reducedMotion", checked)
             }
         }
-        IALabel {
+        GalleryLabel {
             objectName: "paletteSamplePath"
             Layout.fillWidth: true
-            text: "Samples: " + (root.state.paletteSamplePath || "No usable Documents destination")
+            text: "Samples: " + (root.fixtureState.paletteSamplePath || "No usable Documents destination")
             foregroundColor: IA.Appearance.colors.secondaryText
             fontPixelSize: IA.Appearance.typography.supportingSize
             wrapMode: Text.WrapAnywhere
         }
-        IALabel {
+        GalleryLabel {
             objectName: "paletteHistoryStatus"
             Layout.fillWidth: true
-            visible: root.state.paletteHistoryStatus.length > 0
-            text: root.state.paletteHistoryStatus
-            foregroundColor: root.state.paletteHistoryAvailable ? IA.Appearance.colors.secondaryText : IA.Appearance.colors.errorText
+            visible: root.fixtureState.paletteHistoryStatus.length > 0
+            text: root.fixtureState.paletteHistoryStatus
+            foregroundColor: root.fixtureState.paletteHistoryAvailable ? IA.Appearance.colors.secondaryText : IA.Appearance.colors.errorText
             fontPixelSize: IA.Appearance.typography.supportingSize
             wrapMode: Text.WrapAnywhere
         }
-        IALabel {
+        GalleryLabel {
             objectName: "paletteRootExplanation"
             Layout.fillWidth: true
             visible: root.hasActionSurfaceOverrides
@@ -289,12 +290,12 @@ Item {
             wrapMode: Text.Wrap
             fontPixelSize: IA.Appearance.typography.supportingSize
         }
-        IALabel {
+        GalleryLabel {
             objectName: "paletteSaveStatus"
             Layout.fillWidth: true
-            visible: root.state.paletteSaveStatus.length > 0
-            text: root.state.paletteSaveStatus
-            foregroundColor: root.state.paletteSaveFailed ? IA.Appearance.colors.errorText : IA.Appearance.colors.secondaryText
+            visible: root.fixtureState.paletteSaveStatus.length > 0
+            text: root.fixtureState.paletteSaveStatus
+            foregroundColor: root.fixtureState.paletteSaveFailed ? IA.Appearance.colors.errorText : IA.Appearance.colors.secondaryText
             fontPixelSize: IA.Appearance.typography.supportingSize
             wrapMode: Text.WrapAnywhere
         }
@@ -325,12 +326,12 @@ Item {
                             Layout.fillWidth: true
                             text: String(IA.Appearance.fontScale)
                             Accessible.name: "Text scale"
-                            onAccepted: root.state.setAppearanceOption("fontScale", Number(text))
+                            onAccepted: root.fixtureState.setAppearanceOption("fontScale", Number(text))
                         }
                         IAButton {
                             text: "Set"
                             Accessible.name: "Set text scale"
-                            onClicked: root.state.setAppearanceOption("fontScale", Number(scaleField.text))
+                            onClicked: root.fixtureState.setAppearanceOption("fontScale", Number(scaleField.text))
                         }
                     }
                     IAFieldRow {
@@ -361,12 +362,12 @@ Item {
                             Layout.fillWidth: true
                             text: String(IA.Appearance.metrics.controlRadius)
                             Accessible.name: "Control radius"
-                            onAccepted: root.state.setAppearanceToken("metrics", "controlRadius", Number(text))
+                            onAccepted: root.fixtureState.setAppearanceToken("metrics", "controlRadius", Number(text))
                         }
                         IAButton {
                             text: "Set"
                             Accessible.name: "Set control radius"
-                            onClicked: root.state.setAppearanceToken("metrics", "controlRadius", Number(radiusField.text))
+                            onClicked: root.fixtureState.setAppearanceToken("metrics", "controlRadius", Number(radiusField.text))
                         }
                     }
                     IAFieldRow {
@@ -377,12 +378,12 @@ Item {
                             Layout.fillWidth: true
                             text: String(IA.Appearance.metrics.spacing)
                             Accessible.name: "Control spacing"
-                            onAccepted: root.state.setAppearanceToken("metrics", "spacing", Number(text))
+                            onAccepted: root.fixtureState.setAppearanceToken("metrics", "spacing", Number(text))
                         }
                         IAButton {
                             text: "Set"
                             Accessible.name: "Set control spacing"
-                            onClicked: root.state.setAppearanceToken("metrics", "spacing", Number(spacingField.text))
+                            onClicked: root.fixtureState.setAppearanceToken("metrics", "spacing", Number(spacingField.text))
                         }
                     }
                 }
@@ -391,15 +392,15 @@ Item {
                     spacing: IA.Appearance.metrics.spacingS
                     IAButton {
                         text: "Sans serif"
-                        onClicked: root.state.setAppearanceToken("typography", "family", "Sans Serif")
+                        onClicked: root.fixtureState.setAppearanceToken("typography", "family", "Sans Serif")
                     }
                     IAButton {
                         text: "Serif"
-                        onClicked: root.state.setAppearanceToken("typography", "family", "Serif")
+                        onClicked: root.fixtureState.setAppearanceToken("typography", "family", "Serif")
                     }
                     IAButton {
                         text: "Partial profile"
-                        onClicked: root.state.setAppearance({tokens: {colors: {accent: "#8657b8"}}})
+                        onClicked: root.fixtureState.setAppearance({tokens: {colors: {accent: "#8657b8"}}})
                     }
                 }
                 IAFieldRow {
@@ -412,7 +413,7 @@ Item {
                         text: root.jsonDraft
                         Accessible.name: "Appearance JSON input"
                         onTextEdited: root.jsonDraft = text
-                        onAccepted: root.state.setAppearanceJson(text)
+                        onAccepted: root.fixtureState.setAppearanceJson(text)
                     }
                 }
                 Flow {
@@ -420,24 +421,24 @@ Item {
                     spacing: IA.Appearance.metrics.spacingS
                     IAButton {
                         text: "Load snapshot"
-                        onClicked: root.jsonDraft = JSON.stringify(root.state.appearanceInput)
+                        onClicked: root.jsonDraft = JSON.stringify(root.fixtureState.appearanceInput)
                     }
                     IAButton {
                         text: "Apply JSON"
-                        onClicked: root.state.setAppearanceJson(root.jsonDraft)
+                        onClicked: root.fixtureState.setAppearanceJson(root.jsonDraft)
                     }
                 }
-                IALabel {
+                GalleryLabel {
                     Layout.fillWidth: true
                     objectName: "appearanceInspector"
                     text: "Resolved: " + IA.Appearance.scheme + ", " + IA.Appearance.density
                         + ", text " + IA.Appearance.fontScale + "x\nInput: "
-                        + JSON.stringify(root.state.appearanceInput)
+                        + JSON.stringify(root.fixtureState.appearanceInput)
                     fontPixelSize: IA.Appearance.typography.supportingSize
                     foregroundColor: IA.Appearance.colors.secondaryText
                     wrapMode: Text.WrapAnywhere
                 }
-                IALabel {
+                GalleryLabel {
                     Layout.fillWidth: true
                     visible: IA.Appearance.diagnostics.length > 0
                     text: JSON.stringify(IA.Appearance.diagnostics)
@@ -448,9 +449,9 @@ Item {
         }
         IAStatusBanner {
             Layout.fillWidth: true
-            visible: root.state.appearanceError.length > 0
+            visible: root.fixtureState.appearanceError.length > 0
             title: "Input rejected"
-            message: root.state.appearanceError
+            message: root.fixtureState.appearanceError
             validation: IA.Presentation.Invalid
         }
     }

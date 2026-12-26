@@ -33,7 +33,7 @@ T.Control {
     readonly property IA.ControlAppearance _appearance: IA.ControlAppearance {
         id: appearance
         source: IA.Appearance
-        family: "button"
+        family: "colorWell"
     }
     readonly property real _inset: IA.Appearance.metrics.spacingXS
     readonly property IA.stateColors _wheelColors: appearance.stateTable.colors(
@@ -87,6 +87,7 @@ T.Control {
                 resolvedAppearance: appearance
                 radius: height / 2
                 pressInset: true
+                raised: true
                 controlEnabled: control.enabled
                 down: sampleButton.down
                 hovered: sampleButton.hovered

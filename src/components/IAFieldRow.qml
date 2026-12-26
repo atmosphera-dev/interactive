@@ -21,6 +21,7 @@ Item {
         IALabel {
             Layout.fillWidth: true
             text: root.label
+            fontPixelSize: IA.Appearance.typography.labelSize
             fontWeight: IA.Appearance.typography.emphasisWeight
         }
         RowLayout {
@@ -35,6 +36,7 @@ Item {
             fontPixelSize: IA.Appearance.typography.supportingSize
             foregroundColor: root.validation === IA.Presentation.Invalid ? IA.Appearance.colors.errorText
                 : root.validation === IA.Presentation.Warning ? IA.Appearance.colors.warningText
+                : root.validation === IA.Presentation.Valid ? IA.Appearance.colors.successText
                 : IA.Appearance.colors.secondaryText
             wrapMode: Text.Wrap
         }

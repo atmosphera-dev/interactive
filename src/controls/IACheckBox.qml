@@ -29,6 +29,8 @@ T.CheckBox {
     implicitWidth: Math.max(implicitContentWidth + leftPadding + rightPadding, minimumHeight)
     implicitHeight: Math.max(Math.max(implicitContentHeight, implicitIndicatorHeight) + topPadding + bottomPadding, minimumHeight)
     horizontalPadding: appearance.horizontalPadding
+    leftPadding: mirrored ? horizontalPadding : 0
+    rightPadding: mirrored ? 0 : horizontalPadding
     verticalPadding: appearance.verticalPadding
     spacing: appearance.spacing
     font: appearance.resolvedFont

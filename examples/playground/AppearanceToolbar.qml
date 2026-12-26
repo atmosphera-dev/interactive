@@ -8,11 +8,22 @@ import InterActive.Foundation as IA
 IAToolBar {
     id: root
     objectName: "appearanceToolbar"
-    property PlaygroundState state: PlaygroundState
+    property PlaygroundState fixtureState: PlaygroundState
     signal accentRequested(Item anchor)
     signal appearanceRequested()
+    horizontalPadding: width >= 2 * IA.Appearance.metrics.fieldWidth
+        ? IA.Appearance.metrics.spacingXL + IA.Appearance.metrics.spacingS : IA.Appearance.metrics.spacingS
     contentItem: RowLayout {
         spacing: IA.Appearance.metrics.spacingS
+        GalleryLabel {
+            objectName: "navigationHeading"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            text: "InterActive"
+            fontPixelSize: IA.Appearance.typography.headingSize
+            fontWeight: IA.Appearance.typography.emphasisWeight
+            Accessible.name: "InterActive / Foundations"
+        }
         IAToolButton {
             objectName: "appearanceScheme"
             text: IA.Appearance.scheme === "dark" ? "Dark" : "Light"
@@ -20,7 +31,7 @@ IAToolBar {
             display: T.AbstractButton.IconOnly
             icon.source: IA.Appearance.scheme === "dark" ? "icons/moon.svg" : "icons/sun.svg"
             Layout.alignment: Qt.AlignVCenter
-            onClicked: root.state.setAppearanceOption("scheme", IA.Appearance.scheme === "dark" ? "light" : "dark")
+            onClicked: root.fixtureState.setAppearanceOption("scheme", IA.Appearance.scheme === "dark" ? "light" : "dark")
         }
         IAToolButton {
             id: accentButton
@@ -58,10 +69,12 @@ IAToolBar {
         }
         IALabel {
             objectName: "toolbarStatus"
-            Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignVCenter
-            text: root.state.savedAccentKeys.length + " saved accents"
+            readonly property string summary: root.fixtureState.savedAccentKeys.length + " saved accents"
+            text: root.availableWidth >= 2 * IA.Appearance.metrics.fieldWidth
+                ? summary : String(root.fixtureState.savedAccentKeys.length)
+            Accessible.name: summary
             foregroundColor: IA.Appearance.colors.secondaryText
             fontPixelSize: IA.Appearance.typography.supportingSize
             horizontalAlignment: Text.AlignRight

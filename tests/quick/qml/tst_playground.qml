@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
@@ -12,8 +13,9 @@ import InterActive.Tests
 Item {
     id: scene
     property bool editorRtl: false
-    width: Window.window ? Window.window.width : 1200
-    height: Window.window ? Window.window.height : 820
+    // Establish the QuickTest view's initial size before following its viewport.
+    width: Window.window && Window.window.visible ? Window.window.width : 1200
+    height: Window.window && Window.window.visible ? Window.window.height : 820
     ColumnLayout {
         id: layout
         anchors.fill: parent
@@ -35,7 +37,13 @@ Item {
     }
     Component {
         id: pageComponent
-        FoundationsPage { Layout.fillWidth: true; Layout.fillHeight: true }
+        FoundationsPage {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            accentPresets: editor.accentPresets
+            onAccentPickerRequested: editor.openAccentPicker()
+            onAccentResetRequested: editor.resetAccent()
+        }
     }
     component NarrowMenuWindow: Window {
         id: narrowHost
@@ -88,15 +96,26 @@ Item {
             {key: "rose", name: "Danger", tone: IA.Presentation.Destructive, role: "destructive", seed: "error"}
         ]
 
+        function activatePage(): void {
+            tryVerify(function() { return TestProbe.exposed(page); });
+            verify(TestProbe.activateForInput(page));
+            verify(TestProbe.inputHostReady(page));
+        }
+
         function init(): void {
             verify(TestProbe.freshPaletteSamples());
             PlaygroundState.resetFixtures();
             verify(PlaygroundState.setAppearance({}));
             page = createTemporaryObject(pageComponent, layout) as FoundationsPage;
             verify(page !== null);
-            compare(page.state, PlaygroundState);
+            compare(page.fixtureState, PlaygroundState);
+            compare(editor.fixtureState, PlaygroundState);
+            activatePage();
+            tryCompare(scene.Window.window, "width", 1200);
+            tryCompare(scene.Window.window, "height", 820);
             verify(TestProbe.render(page));
-            verify(TestProbe.activate(page));
+            compare(scene.width, 1200);
+            compare(scene.height, 820);
         }
 
         function cleanup(): void {
@@ -132,9 +151,11 @@ Item {
 
         function click(item: Item): void {
             verify(item !== null);
-            if (item.mapToItem(editor, 0, 0).x >= 0 && item.mapToItem(editor, 0, 0).y >= 0
-                && isEditorItem(item))
+            if (isEditorItem(item))
                 revealEditor(item);
+            // The host can be unexposed between the last frame and this input.
+            tryVerify(function() { return TestProbe.exposed(item); }, 5000,
+                "Host window not exposed before clicking " + (item.objectName || String(item)));
             verify(TestProbe.click(item, item.width / 2, item.height / 2));
         }
 
@@ -175,6 +196,27 @@ Item {
             tryCompare(findChild(editor, "accentColorDialog") as IAColorDialog, "visible", true);
         }
 
+        function test_deliveryComboDraftAndCommit(): void {
+            const combo = findChild(page, "deliveryCombo") as IAComboBox;
+            verify(combo !== null);
+            choiceActivatedSpy.target = combo;
+            choiceActivatedSpy.clear();
+            PlaygroundState.delivery = "weekly";
+            compare(combo.currentValue, "weekly");
+            compare(choiceActivatedSpy.count, 0);
+            verify(TestProbe.activateForInput(combo));
+            combo.forceActiveFocus(Qt.TabFocusReason);
+            verify(TestProbe.keyClick(combo, Qt.Key_Up));
+            compare(combo.currentValue, "daily");
+            compare(PlaygroundState.delivery, "daily");
+            compare(choiceActivatedSpy.count, 1);
+            verify(TestProbe.keyClick(combo, Qt.Key_Down));
+            compare(PlaygroundState.delivery, "weekly");
+            PlaygroundState.applyDraft();
+            verify(PlaygroundState.committedSummary.toLowerCase().indexOf("weekly") >= 0);
+            compare(PlaygroundState.dirty, false);
+        }
+
         function test_toolbarGeometry_data(): var {
             const rows = [];
             for (const width of [320, 360, 1200])
@@ -198,7 +240,13 @@ Item {
             choiceActivatedSpy.target = choice;
             choiceActivatedSpy.clear();
             inputSpy.clear();
-            click(dark);
+            // Revealing the editor inserts a layout row and can mirror its
+            // ListView. Measure the target after that layout, then prove hit.
+            verify(waitForPolish(TestProbe.hostWindow(dark)));
+            revealEditor(dark);
+            verify(TestProbe.move(dark, dark.width / 2, dark.height / 2));
+            tryCompare(dark, "hovered", true);
+            verify(TestProbe.click(dark, dark.width / 2, dark.height / 2));
             compare(choice.currentIndex, 1);
             verify(dark.checked && !light.checked);
             compare(IA.Appearance.scheme, "dark");
@@ -323,6 +371,7 @@ Item {
             // opened is a Qt logical-state signal; a recreated native surface
             // must be exposed before the existing frame-observation assertion.
             tryVerify(function() { return TestProbe.exposed(owner); });
+            verify(waitForPolish(TestProbe.hostWindow(owner)));
             verify(TestProbe.render(owner));
             const host = TestProbe.hostWindow(owner);
             verify(host !== null && host !== TestProbe.hostWindow(findChild(directionWindow, "appearanceOpen") as Item));
@@ -430,7 +479,7 @@ Item {
                 dialog.close();
                 tryCompare(dialog, "visible", false);
                 directionWindow.close();
-                verify(TestProbe.activate(page));
+                activatePage();
             }
         }
 
@@ -446,7 +495,8 @@ Item {
         function test_appearanceRowsGeometry(data: var): void {
             verify(PlaygroundState.setAppearance({density: data.touch ? "touch" : "compact", fontScale: data.touch ? 1.5 : 1}));
             const host = data.width === 320 ? narrow320Window : data.width === 360 ? narrow360Window : consumerWindow;
-            host.rightToLeft = data.rtl;
+            if (host === consumerWindow) consumerWindow.rightToLeft = data.rtl;
+            else (host as NarrowMenuWindow).rightToLeft = data.rtl;
             host.show();
             const dialog = data.width === 1200 ? findChild(host, "appearanceWindow") as IADialog : null;
             try {
@@ -460,6 +510,7 @@ Item {
                 }
                 verify(owner !== null);
                 tryVerify(function() { return TestProbe.exposed(owner); });
+                verify(waitForPolish(TestProbe.hostWindow(owner)));
                 verify(TestProbe.render(owner));
                 const lane = findChild(owner, "appearanceSwitchRows") as ColumnLayout;
                 verify(lane !== null);
@@ -503,7 +554,10 @@ Item {
                     verify(!row.activeFocus, "Tab leaves the current visible row");
                     // Restore the requested density without changing the next row's peers.
                     verify(PlaygroundState.setAppearance({density: data.touch ? "touch" : "compact", fontScale: data.touch ? 1.5 : 1}));
+                    verify(waitForPolish(TestProbe.hostWindow(owner)));
                     verify(TestProbe.render(owner));
+                    // Compare the next row with this one in the same settled layout.
+                    previousBottom = row.mapToItem(owner, 0, 0).y + row.height;
                 }
                 const choice = findChild(owner, "appearanceSchemeChoice") as IASegmentedControl;
                 const reset = findChild(owner, "appearanceReset") as IAButton;
@@ -535,8 +589,9 @@ Item {
             } finally {
                 if (dialog !== null) dialog.close();
                 host.close();
-                host.rightToLeft = false;
-                verify(TestProbe.activate(page));
+                if (host === consumerWindow) consumerWindow.rightToLeft = false;
+                else (host as NarrowMenuWindow).rightToLeft = false;
+                activatePage();
             }
         }
 
@@ -546,9 +601,10 @@ Item {
             tryCompare(component, "status", Component.Ready);
             const toolbar = createTemporaryObject(component, scene, {width: data.width}) as AppearanceToolbar;
             verify(toolbar !== null);
+            compare(toolbar.fixtureState, PlaygroundState);
             verify(TestProbe.render(toolbar));
             const items = toolbar.contentItem.children;
-            compare(items.length, 4, "Exactly three tools and one status, with no additional toolbar content");
+            compare(items.length, 5, "Identity, three tools and one status");
             const center = items[0].mapToItem(toolbar, 0, items[0].height / 2).y;
             for (const item of items) {
                 const point = item.mapToItem(toolbar, 0, 0);
@@ -577,7 +633,7 @@ Item {
             const owner = findChild(dialog, "appearanceEditor") as AppearanceEditor;
             verify(toolbar !== null && dialog !== null && owner !== null);
             tryVerify(function() { return TestProbe.exposed(toolbar); });
-            verify(TestProbe.activate(toolbar));
+            verify(TestProbe.activateForInput(toolbar));
             try {
                 const buttons = toolbar.contentItem.children.filter(function(item) { return (item as IAToolButton) !== null; });
                 compare(buttons.length, 3);
@@ -591,12 +647,14 @@ Item {
                 const centers = buttons.concat([status]).map(function(item) { return item.mapToItem(toolbar, 0, item.height / 2).y; });
                 for (const center of centers)
                     fuzzyCompare(center, centers[0], 0.5, "One toolbar centerline");
-                const rail = findChild(consumerWindow, "navigationRail") as IAPane;
-                const current = findChild(consumerWindow, "navigationCurrentPage") as IAItemDelegate;
-                const heading = findChild(consumerWindow, "navigationHeading") as IALabel;
-                const subtitle = findChild(consumerWindow, "navigationSubtitle") as IALabel;
-                verify(rail !== null && current !== null && heading !== null && subtitle !== null);
-                compare(rail.backgroundColor, IA.Appearance.colors.control);
+                compare(findChild(consumerWindow, "navigationRail"), null);
+                const gallery = findChild(consumerWindow, "foundationsPage") as FoundationsPage;
+                const current = findChild(gallery, "listRow") as IAItemDelegate;
+                const heading = findChild(toolbar, "navigationHeading") as IALabel;
+                verify(current !== null && heading !== null);
+                compare(heading.text, "InterActive");
+                compare(toolbar.width, consumerWindow.width);
+                compare(gallery.width, toolbar.width);
                 compare(current.highlighted, true);
                 const delegateComponent = Qt.createComponent("qrc:/qt/qml/InterActive/IAItemDelegate.qml");
                 tryCompare(delegateComponent, "status", Component.Ready);
@@ -607,10 +665,9 @@ Item {
                 tryCompare(current, "hovered", false);
                 tryVerify(function() { return consumerWindow.active; });
                 compare((current.background as Rectangle).color, current.selectedBackgroundColor);
-                const label = findChild(current, "iaLabel") as Text;
-                verify(label !== null);
-                fuzzyCompare(heading.mapToItem(rail, heading.leftPadding, 0).x, label.mapToItem(rail, 0, 0).x, 0.5);
-                fuzzyCompare(subtitle.mapToItem(rail, subtitle.leftPadding, 0).x, label.mapToItem(rail, 0, 0).x, 0.5);
+                const lane = findChild(consumerWindow, "profileLane") as Item;
+                fuzzyCompare(heading.mapToItem(toolbar, 0, 0).x, lane.mapToItem(toolbar, 0, 0).x, 0.5);
+                fuzzyCompare(heading.mapToItem(toolbar, 0, heading.height / 2).y, centers[0], 0.5);
                 verify(TestProbe.click(buttons[0], buttons[0].width / 2, buttons[0].height / 2));
                 compare(IA.Appearance.scheme, "dark");
                 verify(TestProbe.click(buttons[0], buttons[0].width / 2, buttons[0].height / 2));
@@ -632,7 +689,7 @@ Item {
                 compare(dialog.visible, false, "Toolbar Custom does not require opening Appearance");
                 picker.close();
                 tryCompare(picker, "visible", false);
-                verify(TestProbe.activate(toolbar));
+                verify(TestProbe.activateForInput(toolbar));
                 verify(TestProbe.click(buttons[2], buttons[2].width / 2, buttons[2].height / 2));
                 tryCompare(dialog, "opened", true);
                 compare(dialog.popupType, T.Popup.Window);
@@ -703,7 +760,7 @@ Item {
                 verify(TestProbe.render(owner));
                 dialog.close();
                 tryCompare(dialog, "visible", false);
-                verify(TestProbe.activate(toolbar));
+                verify(TestProbe.activateForInput(toolbar));
                 tryVerify(function() { return consumerWindow.active; });
                 verify(TestProbe.render(toolbar));
                 verify(TestProbe.click(buttons[2], buttons[2].width / 2, buttons[2].height / 2));
@@ -718,7 +775,7 @@ Item {
                 dialog.close();
                 tryCompare(dialog, "visible", false);
                 consumerWindow.close();
-                verify(TestProbe.activate(page));
+                activatePage();
             }
         }
 
@@ -1032,7 +1089,7 @@ Item {
                 verify(owner !== null);
                 tryVerify(function() { return TestProbe.exposed(owner) && owner.width === data.width; });
                 verify(TestProbe.render(owner));
-                verify(TestProbe.activate(owner));
+                verify(TestProbe.activateForInput(owner));
                 const opener = findChild(owner, "accentPickerButton") as IAButton;
                 const menu = accentMenuFor(owner);
                 verify(TestProbe.click(opener, opener.width / 2, opener.height / 2));
@@ -1068,11 +1125,14 @@ Item {
                 tryCompare(menu, "visible", false);
             } finally {
                 host.close();
-                verify(TestProbe.activate(page));
+                activatePage();
             }
         }
 
         function revealEditor(item: Item): void {
+            // Visibility, density and disclosure changes reflow the rows. A
+            // previous frame swap alone does not settle the next hit point.
+            verify(waitForPolish(TestProbe.hostWindow(item)));
             const input = findChild(editor, "appearanceInputScroll") as IAScrollView;
             for (const scroll of [input, editorScroll]) {
                 const flick = scroll.contentItem as Flickable;
@@ -1154,6 +1214,7 @@ Item {
                     // dialog closes, not by stealing focus from an open dialog.
                     window.close();
                     tryCompare(window, "visible", false);
+                    tryVerify(function() { return TestProbe.exposed(mainField); });
                     verify(TestProbe.activateForInput(mainField));
                     verify(TestProbe.inputHostReady(mainField), "return to ancestor waits for global ownership");
                     verify(!TestProbe.inputHostReady(field));
@@ -1166,7 +1227,7 @@ Item {
         function renderedSummary(): string {
             const banner = findChild(page, "committedSummary") as IAStatusBanner;
             verify(banner !== null);
-            const label = banner.contentItem.children[1] as IALabel;
+            const label = findChild(banner, "iaBannerMessage") as IALabel;
             verify(label !== null);
             compare(label.text, banner.message);
             return label.text;
@@ -1243,6 +1304,456 @@ Item {
 
         function test_menuAndDialogTransactions_data(): var {
             return [{tag: "item", windowPopups: false}, {tag: "window", windowPopups: true}];
+        }
+
+        function test_boardReflowPreservesEditing(): void {
+            const gallery = findChild(consumerWindow, "foundationsPage") as FoundationsPage;
+            const field = findChild(gallery, "nameField") as IATextField;
+            const lanes = ["profileLane", "previewLane", "actionsLane"].map(function(name) {
+                return findChild(gallery, name) as Item;
+            });
+            consumerWindow.show();
+            try {
+                tryVerify(function() { return TestProbe.exposed(field); });
+                verify(TestProbe.activateForInput(field));
+                verify(TestProbe.render(gallery));
+                edit(field, "Satin draft");
+                verify(TestProbe.keyClick(field, Qt.Key_A, Qt.ControlModifier));
+                for (const viewport of [{width: 1200, columns: 3}, {width: 820, columns: 2},
+                                         {width: 320, columns: 1}]) {
+                    consumerWindow.width = viewport.width;
+                    tryCompare(gallery, "width", viewport.width);
+                    tryCompare(gallery, "columnCount", viewport.columns);
+                    verify(TestProbe.render(gallery));
+                    for (let index = 0; index < lanes.length; ++index) {
+                        const lane = lanes[index];
+                        const point = lane.mapToItem(gallery, 0, 0);
+                        verify(point.x >= 0 && point.x + lane.width <= gallery.width);
+                        fuzzyCompare(lane.width, lanes[0].width, 1);
+                        if (index < viewport.columns)
+                            fuzzyCompare(point.y, lanes[0].mapToItem(gallery, 0, 0).y, 0.5);
+                        else
+                            verify(point.y >= lanes[index - viewport.columns].mapToItem(gallery, 0,
+                                lanes[index - viewport.columns].height).y);
+                    }
+                    compare(findChild(gallery, "nameField"), field);
+                    verify(field.activeFocus);
+                    compare(field.selectedText, "Satin draft");
+                }
+                consumerWindow.rightToLeft = true;
+                verify(PlaygroundState.setAppearance({scheme: "dark", density: "touch", contrast: "high", fontScale: 1.5}));
+                verify(TestProbe.render(gallery));
+                verify(field.activeFocus);
+                compare(field.selectedText, "Satin draft");
+                verify(TestProbe.keyClick(field, Qt.Key_Tab));
+                tryCompare(findChild(gallery, "emailField"), "activeFocus", true);
+                const opener = findChild(gallery, "menuButton") as IAButton;
+                const dialogButton = findChild(gallery, "dialogButton") as IAToolButton;
+                const menu = findChild(gallery, "mixedMenu") as IAMenu;
+                consumerWindow.openMenu();
+                tryCompare(menu, "opened", true);
+                verify(TestProbe.render(menu.contentItem));
+                const anchor = opener.mapToItem(gallery, 0, 0);
+                verify(anchor.y >= 0 && anchor.y + opener.height <= gallery.height);
+                const menuTop = menu.contentItem.mapToItem(gallery, -menu.leftPadding, -menu.topPadding);
+                verify(menuTop.x >= 0 && menuTop.x + menu.width <= gallery.width);
+                fuzzyCompare(menuTop.y, anchor.y + opener.height, 1);
+                menu.close();
+                tryCompare(menu, "visible", false);
+                dialogButton.forceActiveFocus(Qt.TabFocusReason);
+                tryVerify(function() {
+                    const point = dialogButton.mapToItem(gallery, 0, 0);
+                    return point.y >= 0 && point.y + dialogButton.height <= gallery.height;
+                });
+                verify(TestProbe.keyClick(dialogButton, Qt.Key_Space));
+                tryCompare(gallery, "dialogOpen", true);
+            } finally {
+                (findChild(gallery, "mixedMenu") as IAMenu).close();
+                (findChild(gallery, "editDialog") as IADialog).close();
+                consumerWindow.rightToLeft = false;
+                consumerWindow.width = 1200;
+                tryCompare(gallery, "width", 1200);
+                consumerWindow.close();
+                activatePage();
+            }
+        }
+
+        function fullyVisible(item: Item, viewport: Flickable): bool {
+            const top = item.mapToItem(viewport, 0, 0).y;
+            return top >= -0.5 && top + item.height <= viewport.height + 0.5;
+        }
+
+        function showShortConsumer(gallery: FoundationsPage, viewport: Flickable): void {
+            const shortHeight = consumerWindow.minimumHeight;
+            // Size the unmapped window: activation can echo a mapped window's old size.
+            compare(consumerWindow.visible, false);
+            consumerWindow.width = 1200;
+            consumerWindow.height = shortHeight;
+            consumerWindow.show();
+            tryVerify(function() { return TestProbe.exposed(gallery); });
+            verify(TestProbe.activateForInput(gallery));
+            tryVerify(function() {
+                return consumerWindow.width === 1200 && consumerWindow.height === shortHeight
+                    && gallery.width === 1200 && gallery.height > 0 && gallery.height < shortHeight
+                    && viewport.height > 0 && viewport.height <= gallery.height;
+            });
+            verify(waitForPolish(consumerWindow));
+            // A swap can belong to a frame already in flight; a grab starts
+            // with a new synchronization, as in tst_popups.qml.
+            let rendered = false;
+            verify(gallery.grabToImage(function(result) { rendered = result.url.toString().length > 0; }));
+            tryVerify(function() { return rendered; });
+            verify(TestProbe.render(gallery));
+            compare(consumerWindow.width, 1200);
+            compare(consumerWindow.height, shortHeight);
+            verify(gallery.height < shortHeight && viewport.height <= gallery.height);
+        }
+
+        function restoreConsumer(gallery: FoundationsPage): void {
+            consumerWindow.close();
+            tryCompare(consumerWindow, "visible", false);
+            tryVerify(function() { return !TestProbe.exposed(gallery); });
+            // The next show lays out this size, without a mapped resize.
+            consumerWindow.width = 1200;
+            consumerWindow.height = 820;
+            compare(consumerWindow.width, 1200);
+            compare(consumerWindow.height, 820);
+            activatePage();
+        }
+
+        // Leave focus on a visible neighbor, then clip exactly half the target.
+        function clipHalf(item: Item, neighbor: Item, viewport: Flickable, atBottom: bool): void {
+            neighbor.forceActiveFocus(Qt.TabFocusReason);
+            tryCompare(neighbor, "activeFocus", true);
+            verify(TestProbe.render(viewport));
+            const middle = item.mapToItem(viewport.contentItem, 0, item.height / 2).y;
+            const position = Math.round(atBottom ? middle - viewport.height : middle);
+            verify(position > 0 && position < viewport.contentHeight - viewport.height,
+                "The clipped position must be reachable: " + position);
+            viewport.contentY = position;
+            verify(TestProbe.render(viewport));
+            compare(viewport.contentY, position);
+            verify(neighbor.activeFocus && !item.activeFocus);
+            verify(fullyVisible(neighbor, viewport));
+            verify(!fullyVisible(item, viewport));
+        }
+
+        function test_clippedPointerPressDoesNotScroll(): void {
+            const gallery = findChild(consumerWindow, "foundationsPage") as FoundationsPage;
+            const scroller = findChild(gallery, "overviewScroll") as Flickable;
+            const check = findChild(gallery, "choiceCheck") as IACheckBox;
+            const email = findChild(gallery, "emailField") as IATextField;
+            verify(scroller !== null && check !== null && email !== null);
+            try {
+                showShortConsumer(gallery, scroller);
+                clipHalf(check, email, scroller, true);
+                const before = check.checked;
+                const position = scroller.contentY;
+                // Viewport coordinates keep the pointer still if content moves.
+                const x = check.mapToItem(scroller, check.width / 2, 0).x;
+                const y = scroller.height - check.height / 4;
+                verify(TestProbe.press(scroller, x, y));
+                const pressed = check.pressed;
+                const rendered = TestProbe.render(gallery);
+                const heldPosition = scroller.contentY;
+                const moved = TestProbe.move(scroller, x, y - 1);
+                const movedRendered = TestProbe.render(gallery);
+                const movedPosition = scroller.contentY;
+                // Release before asserting so a failure cannot leave a grab.
+                verify(TestProbe.release(scroller, x, y - 1));
+                verify(pressed, "The visible half receives the press");
+                verify(rendered && moved && movedRendered);
+                compare(check.checked, !before, "Release toggles the pressed checkbox; contentY "
+                    + position + " -> " + heldPosition + " while pressed");
+                compare(PlaygroundState.optIn, !before);
+                compare(heldPosition, position, "Pointer focus does not scroll");
+                compare(movedPosition, position, "A 1px move does not scroll");
+                verify(TestProbe.render(gallery));
+                compare(scroller.contentY, position, "Release does not scroll");
+                verify(check.activeFocus);
+            } finally {
+                restoreConsumer(gallery);
+            }
+        }
+
+        function test_clippedKeyboardFocusRevealsMinimally_data(): var {
+            return [{tag: "forward-bottom", forward: true}, {tag: "backward-top", forward: false}];
+        }
+
+        function test_clippedKeyboardFocusRevealsMinimally(data: var): void {
+            const gallery = findChild(consumerWindow, "foundationsPage") as FoundationsPage;
+            const scroller = findChild(gallery, "overviewScroll") as Flickable;
+            const check = findChild(gallery, "choiceCheck") as IACheckBox;
+            const neighbor = findChild(gallery, data.forward ? "emailField" : "choiceSwitch") as Item;
+            verify(scroller !== null && check !== null && neighbor !== null);
+            try {
+                showShortConsumer(gallery, scroller);
+                clipHalf(check, neighbor, scroller, data.forward);
+                const position = scroller.contentY;
+                const top = check.mapToItem(scroller, 0, 0).y;
+                const hidden = data.forward ? top + check.height - scroller.height : -top;
+                verify(hidden > 0);
+                verify(TestProbe.keyClick(neighbor, data.forward ? Qt.Key_Tab : Qt.Key_Backtab,
+                    data.forward ? Qt.NoModifier : Qt.ShiftModifier));
+                tryCompare(check, "activeFocus", true);
+                tryVerify(function() { return fullyVisible(check, scroller); });
+                verify(TestProbe.render(gallery));
+                verify(fullyVisible(check, scroller));
+                const distance = data.forward ? scroller.contentY - position : position - scroller.contentY;
+                // Allow the page's existing breathing space, not a viewport jump.
+                verify(distance >= hidden - 0.5
+                    && distance <= hidden + IA.Appearance.metrics.spacingL + 0.5,
+                    "Reveal moved " + distance + " for " + hidden + " hidden pixels");
+            } finally {
+                restoreConsumer(gallery);
+            }
+        }
+
+        function test_narrowReflowKeepsFocusedActionVisible(): void {
+            const gallery = findChild(consumerWindow, "foundationsPage") as FoundationsPage;
+            const scroller = findChild(gallery, "overviewScroll") as Flickable;
+            const button = findChild(gallery, "dialogButton") as IAToolButton;
+            verify(scroller !== null && button !== null);
+            consumerWindow.show();
+            try {
+                tryVerify(function() { return TestProbe.exposed(button); });
+                verify(TestProbe.activateForInput(button));
+                tryCompare(gallery, "width", 1200);
+                tryCompare(gallery, "columnCount", 3);
+                scroller.contentY = 0;
+                button.forceActiveFocus(Qt.TabFocusReason);
+                tryCompare(button, "activeFocus", true);
+                verify(TestProbe.render(gallery));
+                verify(fullyVisible(button, scroller));
+
+                consumerWindow.width = 320;
+                tryCompare(gallery, "width", 320);
+                tryCompare(gallery, "columnCount", 1);
+                verify(waitForPolish(consumerWindow));
+                verify(TestProbe.render(gallery));
+                verify(button.mapToItem(scroller.contentItem, 0, button.height).y > scroller.height,
+                    "Stacking moves the third lane below the initial viewport");
+                verify(button.activeFocus, "Reflow preserves keyboard focus");
+                tryVerify(function() { return fullyVisible(button, scroller); }, 5000,
+                    "Reflow reveals the focused action in its final position");
+                verify(TestProbe.render(gallery));
+                verify(button.activeFocus && fullyVisible(button, scroller));
+            } finally {
+                restoreConsumer(gallery);
+            }
+        }
+
+        function test_clippedTabArrowRevealsFocusedTab(): void {
+            const gallery = findChild(consumerWindow, "foundationsPage") as FoundationsPage;
+            const scroller = findChild(gallery, "overviewScroll") as Flickable;
+            const tabs = findChild(gallery, "previewTabs") as IATabBar;
+            const limit = findChild(gallery, "previewLimit") as IASegmentedControl;
+            verify(scroller !== null && tabs !== null && limit !== null);
+            const first = tabs.itemAt(0) as IATabButton;
+            const second = tabs.itemAt(1) as IATabButton;
+            const neighbor = limit.itemAt(0) as IASegmentedButton;
+            verify(first !== null && second !== null && neighbor !== null);
+            try {
+                showShortConsumer(gallery, scroller);
+                consumerWindow.width = 320;
+                tryCompare(gallery, "width", 320);
+                tryCompare(gallery, "columnCount", 1);
+                verify(waitForPolish(consumerWindow));
+                verify(TestProbe.render(gallery));
+                compare(tabs.currentIndex, 0);
+                clipHalf(first, neighbor, scroller, false);
+                const position = scroller.contentY;
+
+                // Click the visible lower half; pointer focus must not scroll.
+                const x = first.mapToItem(scroller, first.width / 2, 0).x;
+                const y = first.height / 4;
+                const pressed = TestProbe.press(scroller, x, y);
+                const rendered = TestProbe.render(gallery);
+                verify(TestProbe.release(scroller, x, y));
+                verify(pressed && rendered);
+                tryCompare(first, "activeFocus", true);
+                verify(TestProbe.render(gallery));
+                compare(scroller.contentY, position, "Clicking a clipped tab does not scroll");
+                verify(!fullyVisible(second, scroller));
+                const hidden = -second.mapToItem(scroller, 0, 0).y;
+                verify(hidden > 0);
+
+                verify(TestProbe.keyClick(first, Qt.Key_Right));
+                tryCompare(second, "activeFocus", true);
+                compare(tabs.currentIndex, 1);
+                compare(PlaygroundState.selectedTab, 1);
+                tryVerify(function() { return fullyVisible(second, scroller); }, 5000,
+                    "Arrow navigation reveals the focused tab");
+                verify(TestProbe.render(gallery));
+                verify(second.activeFocus && fullyVisible(second, scroller));
+                const distance = position - scroller.contentY;
+                verify(distance >= hidden - 0.5
+                    && distance <= hidden + IA.Appearance.metrics.spacingL + 0.5,
+                    "Reveal moved " + distance + " for " + hidden + " hidden pixels");
+            } finally {
+                restoreConsumer(gallery);
+            }
+        }
+
+        function test_boardAlignment_data(): var {
+            return [{tag: "ltr", rtl: false}, {tag: "rtl", rtl: true}];
+        }
+
+        function test_boardAlignment(data: var): void {
+            const gallery = findChild(consumerWindow, "foundationsPage") as FoundationsPage;
+            const toolbar = findChild(consumerWindow, "appearanceToolbar") as AppearanceToolbar;
+            const identity = findChild(toolbar, "navigationHeading") as IALabel;
+            const leading = data.rtl ? Text.AlignRight : Text.AlignLeft;
+            consumerWindow.rightToLeft = data.rtl;
+            consumerWindow.show();
+            try {
+                tryVerify(function() { return TestProbe.exposed(gallery); });
+                verify(PlaygroundState.setAppearance({density: "touch"}));
+                tryCompare(gallery, "width", 1200);
+                verify(TestProbe.render(gallery));
+                compare(identity.effectiveHorizontalAlignment, leading);
+                const edge = identity.mapToItem(toolbar, data.rtl ? identity.width : 0, 0).x;
+                fuzzyCompare(edge, data.rtl ? toolbar.width - toolbar.rightPadding : toolbar.leftPadding, 0.5);
+                for (const name of ["specimenHeading", "previewCount", "selectionInspector", "collectionSummary"]) {
+                    const label = findChild(gallery, name) as IALabel;
+                    compare(label.effectiveHorizontalAlignment, leading, name);
+                }
+                const lane = findChild(gallery, "previewLane") as Item;
+                for (const pair of [["valueLabel", "valueReadout"], ["progressLabel", "progressReadout"]]) {
+                    const label = findChild(lane, pair[0]) as IALabel;
+                    const value = findChild(lane, pair[1]) as IALabel;
+                    compare(label.effectiveHorizontalAlignment, leading);
+                    const start = label.mapToItem(lane, data.rtl ? label.width : 0, 0).x;
+                    const end = value.mapToItem(lane, data.rtl ? 0 : value.width, 0).x;
+                    fuzzyCompare(start, data.rtl ? lane.width : 0, 0.5);
+                    fuzzyCompare(end, data.rtl ? 0 : lane.width, 0.5);
+                    verify(Math.abs(end - start) > label.contentWidth + value.contentWidth + IA.Appearance.metrics.spacingL);
+                }
+
+                consumerWindow.width = 320;
+                tryCompare(gallery, "width", 320);
+                verify(PlaygroundState.setAppearance({density: "touch", fontScale: 1.5}));
+                const status = findChild(gallery, "draftStatus") as IALabel;
+                const reset = findChild(gallery, "resetButton") as IAButton;
+                for (const dirty of [false, true]) {
+                    if (dirty)
+                        PlaygroundState.draftName = "Changed";
+                    verify(TestProbe.render(gallery));
+                    compare(status.text, dirty ? "Unapplied changes" : "Up to date");
+                    compare(status.effectiveHorizontalAlignment, leading);
+                    verify(!status.truncated && status.contentWidth <= status.width + 0.5);
+                    if (dirty)
+                        verify(status.lineCount > 1);
+                    fuzzyCompare(status.mapToItem(gallery, 0, status.height / 2).y,
+                                 reset.mapToItem(gallery, 0, reset.height / 2).y, 0.5);
+                }
+            } finally {
+                consumerWindow.rightToLeft = false;
+                consumerWindow.width = 1200;
+                tryCompare(gallery, "width", 1200);
+                consumerWindow.close();
+                activatePage();
+            }
+        }
+
+        function test_livePreviewReset(): void {
+            const limit = findChild(page, "previewLimit") as IASegmentedControl;
+            const count = findChild(page, "previewCount") as IALabel;
+            clickPage(limit.itemAt(1));
+            compare(PlaygroundState.previewLimitIndex, 1);
+            compare(count.text, "Previewing 50 of 128 items");
+            PlaygroundState.previewLimitIndex = -1;
+            PlaygroundState.previewLimitIndex = limit.count;
+            compare(limit.currentIndex, 1);
+            PlaygroundState.resetFixtures();
+            compare(limit.currentIndex, 2);
+            verify((limit.itemAt(2) as IASegmentedButton).checked);
+            compare(count.text, "Previewing 128 of 128 items");
+            PlaygroundState.previewLimitIndex = 0;
+            compare(limit.currentIndex, 0);
+            compare(count.text, "Previewing 10 of 128 items");
+            for (let i = 0; i < PlaygroundState.collections.length; ++i) {
+                PlaygroundState.collectionIndex = i;
+                compare(PlaygroundState.collectionIndex, i);
+                verify(!PlaygroundState.pinned);
+                PlaygroundState.pinned = true;
+            }
+            PlaygroundState.collectionIndex = -1;
+            PlaygroundState.collectionIndex = PlaygroundState.collections.length;
+            compare(PlaygroundState.collectionIndex, PlaygroundState.collections.length - 1);
+            PlaygroundState.resetFixtures();
+            for (let i = 0; i < PlaygroundState.collections.length; ++i) {
+                PlaygroundState.collectionIndex = i;
+                verify(!PlaygroundState.pinned);
+            }
+        }
+
+        function test_collectionToolsAndPreviewLimit(): void {
+            const limit = findChild(page, "previewLimit") as IASegmentedControl;
+            const count = findChild(page, "previewCount") as IALabel;
+            const selected = findChild(page, "listRow") as IAItemDelegate;
+            const other = findChild(page, "collectionRow2") as IAItemDelegate;
+            const pin = findChild(page, "pinTool") as IAToolButton;
+            const inspect = findChild(page, "inspectTool") as IAToolButton;
+            const summary = findChild(page, "collectionSummary") as IALabel;
+            compare(count.text, "Previewing 128 of 128 items");
+            clickPage(limit.itemAt(1));
+            compare(count.text, "Previewing 50 of 128 items");
+            clickPage(other);
+            verify(other.highlighted && !selected.highlighted);
+            compare((findChild(other, "iaSelectionMark") as Loader).active, true);
+            compare(count.text, "Previewing 16 of 16 items");
+            clickPage(pin);
+            verify(summary.text.endsWith("Pinned"));
+            clickPage(selected);
+            verify(!pin.checked);
+            clickPage(other);
+            verify(pin.checked);
+            clickPage(inspect);
+            verify(!other.visible);
+            verify((findChild(page, "selectionInspector") as IALabel).text.startsWith("Research\n16"));
+            clickPage(inspect);
+            verify(other.visible);
+            clickPage(findChild(page, "removeTool") as IAToolButton);
+            verify(!other.visible);
+            const empty = findChild(page, "removedPreview") as IAEmptyState;
+            verify(empty.visible && !PlaygroundState.rowSelected);
+            verify(empty.description.includes("Research"));
+            compare(summary.text, "Research / Preview removed");
+            compare(count.text, "No items to preview");
+            clickPage(findChild(page, "removeButton") as IAButton);
+            verify(other.visible && !empty.visible);
+            verify(other.highlighted && !selected.highlighted);
+            verify(pin.checked);
+            compare(summary.text, "Research / 16 items / Pinned");
+            verify((findChild(page, "selectionInspector") as IALabel).text.startsWith("Selected: Research"));
+            PlaygroundState.resetFixtures();
+            verify(selected.highlighted && !other.highlighted);
+            clickPage(other);
+            verify(!pin.checked);
+        }
+
+        function test_boardWellUsesLiveAccent(): void {
+            const well = findChild(page, "previewAccentWell") as IAColorWell;
+            const opener = findChild(well, "iaColorWellSampleButton") as T.AbstractButton;
+            const menu = findChild(well, "iaColorWellMenu") as IAMenu;
+            compare(well.presets, editor.accentPresets);
+            reveal(well);
+            verify(TestProbe.click(opener, 8, opener.height / 2));
+            tryCompare(menu, "opened", true);
+            click(menu.itemAt(2));
+            tryCompare(menu, "visible", false);
+            compare(well.colorValue, "#245bdb");
+            compare((findChild(page, "editProfile") as IAButton).backgroundColor, IA.Appearance.colors.primarySurface);
+            verify(TestProbe.click(opener, 8, opener.height / 2));
+            tryCompare(menu, "opened", true);
+            (menu.contentItem as ListView).positionViewAtIndex(menu.count - 1, ListView.Contain);
+            verify(TestProbe.render(menu.contentItem));
+            click(menu.itemAt(menu.count - 1));
+            tryCompare(menu, "visible", false);
+            verify(!PlaygroundState.hasAccentOverride);
+            clickPage(findChild(well, "iaColorWellCustomButton") as T.AbstractButton);
+            assertPickerColor(findChild(editor, "accentColorDialog") as IAColorDialog, IA.Appearance.colors.accent);
         }
 
         function test_successPreviewLayout_data(): var {
@@ -1378,8 +1889,8 @@ Item {
             const picker = findChild(dialog, "iaColorEditor") as IAColorEditor;
             verify(picker !== null);
             tryCompare(picker, "visible", true);
-            tryVerify(function() { return TestProbe.exposed(picker); });
-            verify(TestProbe.render(picker));
+            tryVerify(function() { return TestProbe.exposed(picker); }, 5000, dialog.title + " editor exposed");
+            verify(TestProbe.render(picker), dialog.title + " editor rendered");
             assertRgba(picker.currentColor, expected);
             assertRgba((findChild(picker, "iaColorPreviewSample") as Rectangle).color, expected);
         }
@@ -1515,7 +2026,7 @@ Item {
             openCustomAccent();
             compare(dialog.modal, false);
             compare(dialog.popupType, T.Popup.Window);
-            compare(dialog.footer.standardButtons, T.DialogButtonBox.Close);
+            compare((dialog.footer as T.DialogButtonBox).standardButtons, T.DialogButtonBox.Close);
             assertPickerColor(dialog, defaultAccent);
             compare(JSON.stringify(PlaygroundState.appearanceInput), "{}");
             compare(PlaygroundState.hasAccentOverride, false);
@@ -1682,6 +2193,16 @@ Item {
             compare(TestProbe.paletteSampleBytes(), bytes);
         }
 
+        function checkVisiblePickers(accent: IAColorDialog, amber: IAColorDialog, danger: IAColorDialog): void {
+            tryVerify(function() {
+                return TestProbe.exposed(accent.contentItem) && TestProbe.exposed(amber.contentItem)
+                    && TestProbe.exposed(danger.contentItem);
+            }, 5000, "All three native pickers are exposed together");
+            assertPickerColor(accent, IA.Appearance.colors.accent);
+            assertPickerColor(amber, IA.Appearance.colors.warning);
+            assertPickerColor(danger, IA.Appearance.colors.error);
+        }
+
         function test_visibleSemanticDialogsSurviveAccentReset(): void {
             editorScroll.visible = true;
             verify(PlaygroundState.applyInitialPaletteSuggestions());
@@ -1692,13 +2213,9 @@ Item {
             editor.openAmberPicker();
             editor.openDangerPicker();
             editor.openAccentPicker();
-            assertPickerColor(accent, IA.Appearance.colors.accent);
-            assertPickerColor(amber, IA.Appearance.colors.warning);
-            assertPickerColor(danger, IA.Appearance.colors.error);
+            checkVisiblePickers(accent, amber, danger);
             verify(PlaygroundState.setAppearanceToken("colors", "accent", "#234567"));
-            assertPickerColor(accent, IA.Appearance.colors.accent);
-            assertPickerColor(amber, IA.Appearance.colors.warning);
-            assertPickerColor(danger, IA.Appearance.colors.error);
+            checkVisiblePickers(accent, amber, danger);
             verify(!PlaygroundState.hasAmberCorrection && !PlaygroundState.hasDangerCorrection);
             compare(Object.keys(PlaygroundState.appearanceInput.tokens.colors), ["accent"]);
             verify(PlaygroundState.setSemanticCorrection("warning", Qt.rgba(1, 0.5, 0.1, 1)));
@@ -1707,9 +2224,7 @@ Item {
             verify(reset.visible);
             verify(TestProbe.activate(editor));
             click(reset);
-            assertPickerColor(accent, IA.Appearance.colors.accent);
-            assertPickerColor(amber, IA.Appearance.colors.warning);
-            assertPickerColor(danger, IA.Appearance.colors.error);
+            checkVisiblePickers(accent, amber, danger);
             verify(!PlaygroundState.hasAmberCorrection && !PlaygroundState.hasDangerCorrection);
             compare(JSON.stringify(PlaygroundState.appearanceInput), "{}");
             verify(!TestProbe.paletteSampleExists());
@@ -2167,7 +2682,8 @@ Item {
                     }
                     verify(TestProbe.render(button));
                     verify(background.visible && label.visible);
-                    compare(background.color, button.hovered ? button.hoverBackgroundColor : button.backgroundColor);
+                    compare(background.color, state === "pressed" ? button.pressedBackgroundColor
+                        : button.hovered ? button.hoverBackgroundColor : button.backgroundColor);
                     const inset = findChild(background, "iaPressInset") as Rectangle;
                     const content = button.contentItem as IA.IconLabel;
                     verify(inset !== null && content !== null);
@@ -2472,6 +2988,10 @@ Item {
             compare(field.text, "Uncommitted form draft");
             compare(renderedSummary(), committed);
 
+            // The native close can return keyboard ownership after visible changes.
+            // Let that handoff finish before opening the same dialog again.
+            tryVerify(function() { return TestProbe.inputHostReady(dialogButton); },
+                5000, "The opener owns input after Cancel");
             clickPage(dialogButton);
             assertHost(dialog, data.windowPopups);
             edit(dialogField, "Committed dialog edit");

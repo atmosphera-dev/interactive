@@ -16,6 +16,8 @@ Item {
     property bool mirrored: false
     property real spacing: Appearance.metrics.spacing
     property real contentShift: 0
+    // Text width kept available for a wider form of the same label.
+    property real reservedTextWidth: 0
     property font font: Qt.font({ family: Appearance.typography.family,
                                   pixelSize: Appearance.typography.controlSize,
                                   weight: Appearance.typography.controlWeight })
@@ -61,13 +63,17 @@ Item {
             visible: root.showsText
             Layout.fillWidth: true
             Layout.minimumWidth: 0
+            // Layouts snap to whole pixels; rounding a fractional advance down
+            // would elide a label that has all the room it asked for.
+            Layout.preferredWidth: Math.ceil(Math.max(implicitWidth, root.reservedTextWidth))
             Layout.alignment: Qt.AlignVCenter
             text: root.text
             font: root.font
             color: root.color
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            horizontalAlignment: root.stacked ? Text.AlignHCenter
+            horizontalAlignment: root.stacked || (root.reservedTextWidth > 0 && !root.showsIcon
+                && root.horizontalAlignment === Text.AlignHCenter) ? Text.AlignHCenter
                                  : root.mirrored ? Text.AlignRight : Text.AlignLeft
             verticalAlignment: Text.AlignVCenter
         }

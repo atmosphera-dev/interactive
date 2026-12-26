@@ -93,13 +93,19 @@ Item {
                    description + ": " + actual + " versus " + expected);
         }
 
+        // A swapped frame may predate the last change. Positioners and views place
+        // their items in updatePolish(), so finish that before reading geometry.
+        function renderLayout(item: Item): bool {
+            return waitForPolish(TestProbe.hostWindow(item)) && TestProbe.render(item);
+        }
+
         function test_sharedLanes(data: var): void {
             scene.width = data.width;
             IA.Appearance.input = {fontScale: data.scale};
             fixture = createTemporaryObject(mixedComponent, scene,
                                              {width: data.width, height: scene.height, rtl: data.rtl}) as MixedFixture;
             verify(fixture !== null);
-            verify(waitForRendering(fixture));
+            verify(renderLayout(fixture));
             verify(TestProbe.activate(fixture));
             const field = fixture.editor;
             const button = fixture.applyButton;
@@ -109,7 +115,7 @@ Item {
             const fieldBaseline = field.mapToItem(fixture, 0, field.baselineOffset).y;
             const buttonBaseline = label.mapToItem(fixture, 0, label.baselineOffset).y;
             near(fieldBaseline, buttonBaseline, "Rendered text baselines");
-            compare(label.font.pixelSize, Math.round(13 * data.scale));
+            compare(label.font.pixelSize, Math.round(14 * data.scale));
             compare(field.font.pixelSize, label.font.pixelSize);
             verify(field.width > 0);
             const fieldLeft = field.mapToItem(fixture, 0, 0).x;
@@ -235,7 +241,7 @@ Item {
                 tokens: data.gap === 4 ? {} : {metrics: {spacingXS: data.gap}}};
             const bar = createTemporaryObject(tabsComponent, scene, {rtl: data.rtl}) as IATabBar;
             verify(bar !== null);
-            verify(TestProbe.render(bar));
+            verify(renderLayout(bar));
             verify(TestProbe.activate(bar));
             const view = bar.contentItem as IA.SegmentGroup;
             const track = bar.background as IA.ControlBackground;
@@ -249,7 +255,7 @@ Item {
             compare(bar.spacing, IA.Appearance.metrics.spacingXS);
             near(segmentGap(bar), data.gap, "Token-driven adjacent gap");
             compare([bar.leftPadding, bar.rightPadding, bar.topPadding, bar.bottomPadding],
-                [data.gap, data.gap, data.gap, data.gap], "Existing track insets");
+                [0, 0, 0, 0], "Tabs share the page edge");
             compare([track.x, track.y, track.width, track.height], [0, 0, bar.width, bar.height]);
             near(view.width, bar.availableWidth, "Native viewport width");
             near(view.height, bar.availableHeight, "Native viewport height");
@@ -289,11 +295,11 @@ Item {
             compare(track.radius, bar.controlRadius);
             IA.Appearance.input = {scheme: data.scheme, contrast: data.contrast,
                 tokens: {metrics: {spacingXS: 13}}};
-            verify(TestProbe.render(bar));
+            verify(renderLayout(bar));
             compare(bar.spacing, 13, "Live token replacement reaches the native gap");
             near(segmentGap(bar), 13, "Live token gap");
             bar.width = 400;
-            verify(TestProbe.render(bar));
+            verify(renderLayout(bar));
             verify(TestProbe.move(second, second.width / 2, second.height / 2));
             tryCompare(second, "hovered", true);
             compare(bar.background, track);
@@ -302,7 +308,7 @@ Item {
             compare([track.width, track.height], [bar.width, bar.height]);
 
             bar.spacing = 7;
-            verify(TestProbe.render(bar));
+            verify(renderLayout(bar));
             near(segmentGap(bar), 7, "Writable native spacing");
             compare(view.spacing, 7);
             // Explicitly wide native buttons exercise the original overflow
@@ -311,7 +317,7 @@ Item {
                 (bar.itemAt(i) as IATabButton).width = 180;
             bar.width = 240;
             bar.setCurrentIndex(0);
-            verify(TestProbe.render(bar));
+            verify(renderLayout(bar));
             verify(view.contentWidth > view.width);
             compare(view.flickableDirection, Flickable.AutoFlickIfNeeded);
             compare(view.snapMode, ListView.SnapToItem);
@@ -347,7 +353,7 @@ Item {
             IA.Appearance.input = {scheme: data.scheme, contrast: data.contrast};
             const samples = createTemporaryObject(focusComponent, scene);
             verify(samples !== null);
-            verify(TestProbe.render(samples));
+            verify(renderLayout(samples));
             verify(TestProbe.activate(samples));
             verify(TestProbe.move(scene, scene.width - 2, scene.height - 2));
             for (let index = 4; index <= 6; ++index) {
@@ -370,8 +376,12 @@ Item {
                     verify(center !== null);
                     const centerGeometry = rectangleGeometry(center);
                     const thumbGeometry = thumb ? rectangleGeometry(thumb) : [];
-                    const inset = IA.Appearance.metrics.borderWidth + IA.Appearance.metrics.choiceGap;
-                    compare(indicator.innerInset, inset);
+                    const inset = index === 5 ? IA.Appearance.metrics.borderWidth + IA.Appearance.metrics.choiceGap
+                        : IA.Appearance.metrics.focusWidth;
+                    const mark = index === 4 ? center.children[0] : null;
+                    const markGeometry = mark ? [mark.width, mark.height, mark.mapToItem(indicator, 0, 0).x,
+                        mark.mapToItem(indicator, 0, 0).y] : [];
+                    const thumbPosition = thumb ? thumb.mapToItem(indicator, 0, 0) : null;
                     fuzzyCompare(center.x, inset, 0.001);
                     fuzzyCompare(center.y, inset, 0.001);
                     fuzzyCompare(center.width, indicator.width - 2 * inset, 0.001);
@@ -381,9 +391,14 @@ Item {
                     verify(TestProbe.render(control));
                     compare(indicator.border.width, IA.Appearance.metrics.focusWidth);
                     compare(indicator.mark, center, "Focus retains the existing mark");
-                    compare(rectangleGeometry(center), centerGeometry, "Focus never shrinks or moves the center");
-                    if (thumb)
-                        compare(rectangleGeometry(thumb), thumbGeometry, "Focus retains thumb size and endpoint");
+                    compare(rectangleGeometry(center), centerGeometry, "Focus never shrinks or moves the fill");
+                    if (mark)
+                        compare([mark.width, mark.height, mark.mapToItem(indicator, 0, 0).x,
+                            mark.mapToItem(indicator, 0, 0).y], markGeometry, "Focus never moves the mark");
+                    if (thumb) {
+                        compare(thumb.width, thumbGeometry[2], "Focus retains thumb size");
+                        compare(thumb.mapToItem(indicator, 0, 0), thumbPosition, "Focus retains the thumb endpoint");
+                    }
                     samples.entry.forceActiveFocus(Qt.OtherFocusReason);
                     tryCompare(control, "activeFocus", false);
                     verify(TestProbe.render(control));
@@ -400,6 +415,7 @@ Item {
                 {family: "button", outlined: true, pressInset: true},
                 {family: "tool", outlined: false, pressInset: true},
                 {family: "tab", outlined: false, pressInset: false},
+                {family: "segment", outlined: false, pressInset: false},
                 {family: "delegate", outlined: false, pressInset: false},
                 {family: "menuItem", outlined: false, pressInset: false},
                 {family: "choice", outlined: false, pressInset: false},
@@ -451,7 +467,7 @@ Item {
             IA.Appearance.input = {scheme: data.scheme, contrast: data.contrast};
             const samples = createTemporaryObject(focusComponent, scene);
             verify(samples !== null);
-            verify(TestProbe.render(samples));
+            verify(renderLayout(samples));
             verify(TestProbe.activate(samples));
             verify(TestProbe.move(scene, scene.width - 2, scene.height - 2));
             for (let index = 0; index < samples.controls.length; ++index) {
@@ -461,10 +477,13 @@ Item {
                 // Choice focus belongs to its indicator; slider focus to its thumb.
                 const border = (index >= 4 && index <= 6 ? control.indicator
                     : index === 10 ? control.handle : control instanceof IATabButton
-                    ? findChild(control.background, "iaSegmentFrame") : control.background) as Rectangle;
+                    ? control.background : control.background) as Rectangle;
                 verify(border !== null);
                 const borderless = [2, 7, 8, 9].indexOf(index) !== -1;
-                compare(border.border.width, borderless ? 0 : IA.Appearance.metrics.borderWidth);
+                // A value thumb keeps its accent edge and adds focus to it.
+                const edge = index === 10 ? (border as IA.ValueThumb).edgeWidth
+                    : borderless ? 0 : IA.Appearance.metrics.borderWidth;
+                compare(border.border.width, edge);
                 const bounds = [border.x, border.y, border.width, border.height, border.radius,
                     control.width, control.height, control.implicitWidth, control.implicitHeight];
                 control.forceActiveFocus(Qt.TabFocusReason);
@@ -472,14 +491,12 @@ Item {
                 if (index !== 3)
                     tryCompare(control, "visualFocus", true);
                 verify(waitForRendering(control));
-                compare(border.border.width, IA.Appearance.metrics.focusWidth);
+                compare(border.border.width, IA.Appearance.metrics.focusWidth + (index === 10 ? edge : 0));
                 const colors = index >= 4 && index <= 6 ? (border as IA.ChoiceIndicator).colors
                     : (border as IA.ControlBackground).colors;
                 compare(border.border.color, colors.focusedBorderColor);
                 if (index !== 1) { // Primary retains the readable colored-fill fallback.
-                    const tabFallback = control instanceof IATabButton && data.scheme === "light" && data.contrast === "high";
-                    compare(border.border.color, tabFallback ? control.foregroundColor : IA.Appearance.colors.focus,
-                        "Neutral focus retains the approved contrast fallback on the finished track");
+                    compare(border.border.color, IA.Appearance.colors.focus, "Neutral focus uses the shared role");
                 }
                 compare([border.x, border.y, border.width, border.height, border.radius,
                     control.width, control.height, control.implicitWidth, control.implicitHeight], bounds,
@@ -490,7 +507,8 @@ Item {
                         if (index >= 4 && index <= 6)
                             compare(rectangle, (border as IA.ChoiceIndicator).mark, "Only the choice's mark, no ring");
                         else
-                            compare(rectangle.objectName, "iaPressInset", "Only the press inset, no ring");
+                            verify(["iaPressInset", "iaLift", "iaTabUnderline"].indexOf(rectangle.objectName) >= 0,
+                                "Only the surface's own relief, no ring: " + rectangle.objectName);
                     }
                 }
                 if (index >= 4 && index <= 6)
@@ -511,7 +529,7 @@ Item {
             IA.Appearance.input = data.input;
             fixture = createTemporaryObject(mixedComponent, scene) as MixedFixture;
             verify(fixture !== null);
-            verify(waitForRendering(fixture));
+            verify(renderLayout(fixture));
             verify(TestProbe.activate(fixture));
             const field = fixture.editor;
             const width = field.width;
@@ -545,7 +563,7 @@ Item {
             IA.Appearance.input = {density: "touch"};
             fixture = createTemporaryObject(mixedComponent, scene, {width: 360}) as MixedFixture;
             verify(fixture !== null);
-            verify(waitForRendering(fixture));
+            verify(renderLayout(fixture));
             for (const control of [fixture.applyButton, fixture.check, fixture.radioOne,
                                     fixture.radioTwo, fixture.toggle, fixture.secondTab, fixture.delegate]) {
                 verify(control.width >= 44 && control.height >= 44,
@@ -562,7 +580,7 @@ Item {
         function test_scrollViewAdoptsConsumerFlickable(): void {
             const view = createTemporaryObject(scrollComponent, scene) as IAScrollView;
             verify(view !== null);
-            verify(TestProbe.render(view));
+            verify(renderLayout(view));
             const content = findChild(view, "consumerFlickable") as Flickable;
             verify(content !== null);
             compare(view.contentItem, content, "The supplied Flickable is the viewport, not nested content");

@@ -29,12 +29,12 @@ T.ScrollBar {
         objectName: "iaThumb"
         implicitWidth: IA.Appearance.metrics.scrollBarWidth
         implicitHeight: IA.Appearance.metrics.scrollBarWidth
-        radius: control.controlRadius
+        radius: Math.min(control.controlRadius, Math.min(width, height) / 2)
         color: appearance.colors.thumbColor
     }
     background: Rectangle {
         objectName: "iaTrack"
-        radius: control.controlRadius
+        radius: Math.min(control.controlRadius, Math.min(width, height) / 2)
         // Availability is independent of activity; only an explicit track
         // override paints a rail. Interaction emphasizes the thumb instead.
         color: appearance.stateTable.colors(IA.ControlState.of(true, control.pressed, control.hovered, false, true, false)).trackColor

@@ -20,7 +20,7 @@ T.Container {
     readonly property IA.ControlAppearance _appearance: IA.ControlAppearance {
         id: appearance
         source: IA.Appearance
-        family: "tabBar"
+        family: "segmentTrack"
     }
     Accessible.role: Accessible.Grouping
     implicitWidth: contentWidth + leftPadding + rightPadding
@@ -207,6 +207,7 @@ T.Container {
         id: segments
         resolvedAppearance: appearance
         mirrored: control.mirrored
+        trackInset: Math.max(0, Math.min(control.topPadding, control.leftPadding))
         model: control.contentModel
         currentIndex: control.currentIndex
         spacing: control.spacing

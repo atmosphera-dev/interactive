@@ -549,12 +549,38 @@ void PlaygroundState::setPreviewValue(qreal value)
     emit previewValueChanged();
 }
 
+void PlaygroundState::setPreviewLimitIndex(int value)
+{
+    if (value < 0 || value > allItemsIndex || value == m_previewLimitIndex)
+        return;
+    m_previewLimitIndex = value;
+    emit previewLimitIndexChanged();
+}
+
 void PlaygroundState::setSelectedTab(int value)
 {
     if (value < 0 || value > 1 || m_selectedTab == value)
         return;
     m_selectedTab = value;
     emit selectedTabChanged();
+}
+
+const QVariantList PlaygroundState::s_collections{
+    QVariantMap{{"name", "Inbox"}, {"count", 8}},
+    QVariantMap{{"name", "Design resources"}, {"count", 128}},
+    QVariantMap{{"name", "Research"}, {"count", 16}},
+    QVariantMap{{"name", "Archive"}, {"count", 53}},
+};
+
+void PlaygroundState::setCollectionIndex(int value)
+{
+    if (value < 0 || value >= s_collections.size() || value == m_collectionIndex)
+        return;
+    const bool wasPinned = pinned();
+    m_collectionIndex = value;
+    emit collectionIndexChanged();
+    if (wasPinned != pinned())
+        emit pinnedChanged();
 }
 
 void PlaygroundState::setRowSelected(bool value)
@@ -567,9 +593,9 @@ void PlaygroundState::setRowSelected(bool value)
 
 void PlaygroundState::setPinned(bool value)
 {
-    if (m_pinned == value)
+    if (pinned() == value)
         return;
-    m_pinned = value;
+    m_pins[m_collectionIndex] = value;
     emit pinnedChanged();
 }
 
@@ -578,8 +604,7 @@ void PlaygroundState::setCollectionVisible(bool value)
     if (m_collectionVisible == value)
         return;
     m_collectionVisible = value;
-    if (!value)
-        setRowSelected(false);
+    setRowSelected(value);
     emit collectionVisibleChanged();
 }
 
@@ -591,9 +616,12 @@ void PlaygroundState::resetFixtures()
     emit draftChanged();
     beginDialog();
     setPreviewValue(37);
+    setPreviewLimitIndex(allItemsIndex);
     setSelectedTab(0);
-    setRowSelected(false);
+    setCollectionIndex(defaultCollection);
+    setRowSelected(true);
     setPinned(false);
+    m_pins.fill(false);
     setCollectionVisible(true);
     setColorReference({});
 }

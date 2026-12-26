@@ -70,10 +70,21 @@ skipped, blacklisted, or expected-failure cases do not satisfy a required check.
 | 15 | `interactive.color-well` | Native sibling targets, circle/corner routing, titled preset/Default menu, input-binding preservation, accessible names/native Space/Tab, RTL/touch and stable sample/art geometry, reversible rainbow hover and immediate reduced-motion cancellation. |
 | 16 | `interactive.color-edit-state` | Same production state source: full-precision channels, user-only notifications, feedback, domains/drafts, ARGB and HSL/HSV hue memory. |
 | 17 | `interactive.color-picker` | Real shared editor/dialog, live plane/rails, four formats, persistent drafts/modes, native dismissal, public accessible interfaces and square/responsive geometry. AT-SPI/Orca is not exercised. |
-| 18 | `interactive.segment-marker` | Native tab/segmented consumer pixels, persistent leading cap across hover/press/focus, unchanged finished fills and complete native focus frame, LTR/RTL, light/dark normal/high, live accent/contrast/direction, touch density, resize and local radius. Run at actual DPR 1, 1.25 and 2; source coverage alone is not rendered proof. |
+| 18 | `interactive.segment-marker` | Native tab underline and baseline, and selected segment edge, across hover, press and focus; LTR/RTL, light/dark, normal/high, live accent/contrast/direction, touch density, resize, local radius and edge override. Run at actual DPR 1, 1.25 and 2; source coverage alone is not rendered proof. |
 | 19 | `interactive.dialog-header` | Plain and color dialogs in Item/Window hosting: square corner target, title/icon centerline and body-edge alignment, elision, focus/hover corner pixels and Close click; LTR/RTL, touch and enlarged text, plus absent/replaced headers. |
 | 20 | `interactive.popup-direction` | All four popup roots in Item/Window hosting: first native-frame mirroring, live overlay inheritance, custom/deferred/replaced content, modal/type changes, reopen/destruction, opposite-direction host migration and nested menus, without writes to application hosts. |
 | 21 | `interactive.dialogbuttonbox` | Native model/index ownership, horizontal alignment and mirroring with narrow/custom widths, geometry publication after model mutation, native vertical invalidation, Tab/Space role signals, live RejectRole and Item/Window dialog footers. |
+| 22 | `interactive.combo-box` | String/role models, exact custom values, user-only activation, native popup opening and real Item/Window hosting, keyboard/pointer selection, editable input, inherited/swatches, live appearance, RTL/density/font geometry and bottom-edge flipping. |
+| 23 | `interactive.status-banner` | Optional icon/action lanes, no empty action footprint, title/action elision, message wrapping, native keyboard/pointer action outcomes, validation roles, RTL and enlarged touch text. |
+| 24 | `interactive.satin` | Lit face, lift and press; selected-row check, RTL lane and opt-out; combo alignment, highlight and committed check; Item/Window popup depth; dialog title and shortcut sizes; value thumb focus; success banner. |
+
+The dialog-header suite also checks permanent title separators and the absence
+of duplicate fold lines at the start, middle and end, with custom/absent header
+fallbacks. The native button-box suite renames a completed Ok button to Add
+source, repeatedly changes captions/fonts/scale, and covers dynamic standard and
+custom models on natural/fixed-width, Item/Window and RTL dialogs. Footer outline
+pixels are compared with identical geometry and no footer paint, including
+fractional Item-host placement; pixel-aligned rows retain exact role checks.
 
 Amber and Danger in Appearance use label-plus-`IAColorWell` rows bound to the
 resolved warning/error colors. Both reuse the existing twelve Accent preset
@@ -220,11 +231,10 @@ dark adds `{"scheme":"dark"}`, and the partial-profile scene supplies
 `{"tokens":{"colors":{"accent":"#8657b8"}}}` unless other explicit options
 add fields. Input is installed before the first visible frame.
 
-The everyday toolbar contains three icon-only tools on one centerline: the current
+The full-width toolbar leads with InterActive and has three icon-only tools on one centerline: the current
 Light/Dark scheme (sun/moon, click to switch), an accent swatch opening the preset
 menu, and sliders opening **Appearance**. One trailing single-line status reports
-the saved-accent count. The neutral sidebar consumes IA's ordinary selected-row
-appearance, rather than an inverse local palette.
+the saved-accent count, shortened to the number in a narrow window.
 
 **Appearance** is a non-native, Window-hosted `IADialog` containing the persistent
 appearance editor. Closing and reopening it retains manual hex/JSON drafts and
@@ -250,15 +260,17 @@ full WCAG AAA compliance or a guarantee for arbitrary application/local colors.
 
 ### Live Palette Calibration
 
-The Appearance window's **Accent**, **Amber** (warning/caution) and **Danger** (error) buttons
-show applied root colors as swatches and hex readouts. Accent opens an anchored
+The Appearance window's **Accent** button shows the applied color as a swatch and
+hex readout. **Amber** (warning/caution) and **Danger** (error) are color wells:
+the sample opens a menu of presets and **Default**, and the color wheel opens the
+live dialog. Accent opens an anchored
 menu of twelve suggested calibration accents plus **Custom…**, which opens its
 existing live color dialog. Each preset shows its original swatch, name and hex.
 Saved presets have grey name/hex text and a saved accessibility description, but
 remain selectable by pointer or keyboard. The closed button names the matching
 preset and uses the same saved grey; unmatched or translucent accents say Custom
-with the actual color readout. Amber and Danger still open their live pickers.
-All use thin playground adapters over the shared `IAColorEditor`/`IAColorDialog`.
+with the actual color readout.
+All three live dialogs use thin playground adapters over the shared `IAColorEditor`/`IAColorDialog`.
 Opening or synchronizing does not create an override. Color
 and alpha changes apply immediately through the same appearance-input writer as the JSON
 editor and external input, so the real library consumers update while the picker
@@ -272,7 +284,7 @@ as the accent edit. Equal full-precision RGBA assignments keep corrections;
 precision/alpha changes count as different. Returning to an old accent does not
 revive its corrections. Scheme, contrast and unrelated token patches keep them.
 
-**Reset amber / Reset danger** restores the picker-owned baseline, or removes an
+**Default** in the Amber or Danger menu restores the picker-owned baseline, or removes an
 ordinary explicit semantic root when no picker owns it. **Reset accent** removes
 the accent and clears both picker-owned corrections together, even at default blue.
 Empty containers are pruned; no remembered generated color is inserted. Explicit
@@ -384,6 +396,24 @@ by `interactive.playground`, using the actual owned IA controls and generic
 currentColor contract rather than private Qt fallback probes.
 
 ### Gallery Consumers
+
+Foundations lays out the same three groups in one, two or three columns
+according to available width and control metrics. The first group contains
+profile actions, text fields and choices. It includes a real `IAComboBox` for Delivery
+schedule, synchronized with the same daily/weekly draft as the radio examples.
+External draft changes do not activate it; interactive selection updates the
+draft and Apply commits through the existing fixture owner.
+
+Select a collection to update the inspector. The list tools inspect and pin the
+selected collection. Remove clears the preview without deleting any collections.
+Restore brings back the list with the same selection and pin. The Details tab shows its item count and draft
+delivery schedule. The segments cap the preview at 10, 50 or all items; the
+slider drives the percentage and corresponding progress count. The accent
+well uses the editor's presets, live color dialog and calibration reset.
+
+The last group opens the real collection menu and profile dialog and shows
+the committed profile and draft status. Below the board, scroll to the surface
+samples, solid semantic buttons and state shelf.
 
 The desktop application ID is `interactive-playground`. All fixture data is
 local and deterministic. Apply updates a separate committed summary; the profile
