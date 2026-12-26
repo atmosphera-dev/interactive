@@ -1,4 +1,9 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
+set(public_headers
+    Appearance.h ControlAppearance.h SeparatorAppearance.h Presentation.h StateTable.h
+    TokenDefinitions.h TokenGroups.h TokenSchema.h AirmailProfiles.h
+    ColorPlaneSurface.h IconSource.h ScreenGeometry.h ThemeIconItem.h
+)
 set_source_files_properties(ControlState.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(interactive_foundation
     SHARED
@@ -7,10 +12,11 @@ qt_add_qml_module(interactive_foundation
     # QColor and QFont value-type metadata is provided by QtQuick.
     DEPENDENCIES QtQuick
     SOURCES
-        Appearance.h Appearance.cpp
+        ${public_headers}
+        Appearance.cpp
         AppearanceSource_p.h
-        TokenDefinitions.h TokenGroups.h TokenGroups.cpp
-        TokenSchema.h TokenSchema.cpp
+        TokenGroups.cpp
+        TokenSchema.cpp
         TokenValidation_p.h TokenValidation_p.cpp
         PaletteBuilder_p.h PaletteBuilder_p.cpp
         ColorMath_p.h ColorMath_p.cpp
@@ -18,15 +24,14 @@ qt_add_qml_module(interactive_foundation
         AppearanceTrace_p.h AppearanceTrace_p.cpp
         LocalColorOverrides_p.h LocalColorOverrides_p.cpp
         FontEnvironment_p.h FontEnvironment_p.cpp
-        AirmailProfiles.h AirmailProfiles.cpp
-        ControlAppearance.h ControlAppearance.cpp
-        SeparatorAppearance.h SeparatorAppearance.cpp
-        StateTable.h StateTable.cpp
-        Presentation.h Presentation.cpp
-        ThemeIconItem.h ThemeIconItem.cpp
-        ColorPlaneSurface.h ColorPlaneSurface.cpp
-        IconSource.h
-        ScreenGeometry.h ScreenGeometry.cpp
+        AirmailProfiles.cpp
+        ControlAppearance.cpp
+        SeparatorAppearance.cpp
+        StateTable.cpp
+        Presentation.cpp
+        ThemeIconItem.cpp
+        ColorPlaneSurface.cpp
+        ScreenGeometry.cpp
     QML_FILES Icon.qml IconLabel.qml SelectableLabel.qml Separator.qml ControlState.qml ControlBackground.qml PopupBackground.qml TabBackground.qml ValueThumb.qml ChoiceIndicator.qml ChoiceRow.qml ValueTrack.qml SegmentGroup.qml PopupDirection.qml
     RESOURCES
         icons/check.svg icons/minus.svg icons/chevron-down.svg
@@ -59,6 +64,12 @@ set_target_properties(interactive_foundation PROPERTIES
 target_include_directories(interactive_foundation PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
-    $<INSTALL_INTERFACE:include/InterActive/Foundation>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/InterActive/Foundation>
 )
 target_link_libraries(interactive_foundation PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
+
+if(INTERACTIVE_INSTALL)
+    interactive_install_qml_module(interactive_foundation)
+    install(FILES ${public_headers} "${CMAKE_CURRENT_BINARY_DIR}/interactive_foundation_export.h"
+        DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/InterActive/Foundation")
+endif()

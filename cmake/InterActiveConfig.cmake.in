@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(Qt6 @Qt6_VERSION_MAJOR@.@Qt6_VERSION_MINOR@ COMPONENTS Core Gui Qml Quick)
+
+include("${CMAKE_CURRENT_LIST_DIR}/InterActiveTargets.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/InterActivePluginTargets.cmake")
+
+# Directory containing the InterActive QML modules.
+set_and_check(InterActive_QML_IMPORT_PATH "@PACKAGE_INTERACTIVE_INSTALL_QMLDIR@")
+
+check_required_components(InterActive)

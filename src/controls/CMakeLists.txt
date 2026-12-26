@@ -18,3 +18,7 @@ qt_add_qml_module(interactive_controls SHARED
 add_library(InterActive::Controls ALIAS interactive_controls)
 set_target_properties(interactive_controls PROPERTIES EXPORT_NAME Controls)
 target_link_libraries(interactive_controls PUBLIC Qt6::Quick PRIVATE InterActive::Foundation)
+
+if(INTERACTIVE_INSTALL)
+    interactive_install_qml_module(interactive_controls)
+endif()

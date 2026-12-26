@@ -12,6 +12,12 @@ Added `labelSize`, `titleSize` and `actionWeight` tokens, `Presentation`
 and `pressedBackgroundColor` on IAButton and IAToolButton. Dialog Discard buttons
 are quiet. Dialog titles follow `titleSize` instead of `headingSize`.
 
+Added `cmake --install` support and a relocatable `find_package(InterActive CONFIG)`
+package with the `InterActive::Foundation`, `InterActive::Controls` and
+`InterActive::Components` targets, public Foundation headers and the QML modules.
+Using the source tree with `add_subdirectory()` still works and installs nothing.
+There is no API or ABI compatibility promise yet, so package versions match exactly.
+
 ## [0.1.1] - 2026-11-22
 
 Add the native-template IAComboBox with model/role selection, editable input,

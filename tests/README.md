@@ -46,6 +46,32 @@ readiness and Playground runtime outcomes remain in `interactive-dev` on
 `ark.home`. Hosted success neither resolves nor waives existing crash/readiness
 findings. The native input setup and outcome requirements below remain unchanged.
 
+## Installed package
+
+`tests/installed` is a separate application that uses only an installed InterActive.
+It loads all three QML modules, types a name, clicks Save, checks the resulting
+control and component state, then changes the accent live and checks the rendered
+button. It prints `InterActive installed consumer: PASS`, or exits nonzero with the
+failed check. The main build and hosted CI do not run it. In the test environment:
+
+```sh
+cmake -S . -B build/package -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DINTERACTIVE_BUILD_PLAYGROUND=OFF -DINTERACTIVE_BUILD_TESTS=OFF
+cmake --build build/package --parallel 4
+cmake --install build/package --prefix "$PWD/build/stage"
+mv build/stage build/relocated
+cmake -S tests/installed -B build/consumer -G Ninja \
+  -DCMAKE_PREFIX_PATH="$PWD/build/relocated"
+cmake --build build/consumer --parallel 4
+env -u QML_IMPORT_PATH -u QML2_IMPORT_PATH -u LD_LIBRARY_PATH \
+  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+  build/consumer/installed_consumer
+```
+
+For a system install in Qt's own QML directory, omit `CMAKE_PREFIX_PATH` and
+configure the consumer with `-DCONSUMER_ADD_IMPORT_PATH=OFF`. The software renderer
+proves package use, not native rendering or input.
+
 ## Input-host ownership
 
 `TestProbe.inputHostReady(item)` requires an exposed, active host equal to
