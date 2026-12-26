@@ -5,6 +5,9 @@ controls. Qt templates provide interaction semantics; IA owns the appearance
 resolution and visuals. It does not install a global Qt Controls style or require
 an IA window, portal, shell, or appearance root.
 
+Start with the [usage guide](USAGE.md) to add InterActive to a Qt Quick app,
+choose controls, and build a form that follows live appearance changes.
+
 Status: pre-release, no stable public API yet. The playground currently has one
 page, Foundations; the planned controls and pages are listed in
 [control coverage](docs/control-coverage.md).
