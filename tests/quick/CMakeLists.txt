@@ -8,7 +8,7 @@ target_link_libraries(interactive_quick_tests PRIVATE
 qt_add_qml_module(interactive_quick_tests
     URI InterActive.Tests
     DEPENDENCIES QtQuick
-    SOURCES TestProbe.h TestProbe.cpp DocumentProbe.h DocumentProbe.cpp
+    SOURCES TestProbe.h TestProbe.cpp DocumentProbe.h DocumentProbe.cpp KeyedModelFixture.h
     QML_FILES
         qml/MixedFixture.qml
         qml/PopupFixture.qml
@@ -29,6 +29,9 @@ qt_add_qml_module(interactive_quick_tests
         qml/tst_status_banner.qml
         qml/tst_settings_rows.qml
         qml/tst_text_field.qml
+        qml/tst_controlled_choices.qml
+        qml/tst_keyed_combo.qml
+        qml/tst_value_slider.qml
         qml/tst_popup_direction.qml
         qml/tst_dialogbuttonbox.qml
         qml/tst_icons.qml
@@ -91,6 +94,15 @@ set_tests_properties(interactive.settings-rows PROPERTIES RUN_SERIAL TRUE TIMEOU
 add_test(NAME interactive.text-field COMMAND interactive_quick_tests
     -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_text_field.qml" -maxwarnings 0)
 set_tests_properties(interactive.text-field PROPERTIES RUN_SERIAL TRUE TIMEOUT 180 LABELS interactive-overview)
+add_test(NAME interactive.controlled-choices COMMAND interactive_quick_tests
+    -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_controlled_choices.qml" -maxwarnings 0)
+set_tests_properties(interactive.controlled-choices PROPERTIES RUN_SERIAL TRUE TIMEOUT 180 LABELS interactive-overview)
+add_test(NAME interactive.keyed-combo COMMAND interactive_quick_tests
+    -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_keyed_combo.qml" -maxwarnings 0)
+set_tests_properties(interactive.keyed-combo PROPERTIES RUN_SERIAL TRUE TIMEOUT 180 LABELS interactive-overview)
+add_test(NAME interactive.value-slider COMMAND interactive_quick_tests
+    -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_value_slider.qml" -maxwarnings 0)
+set_tests_properties(interactive.value-slider PROPERTIES RUN_SERIAL TRUE TIMEOUT 180 LABELS interactive-overview)
 add_test(NAME interactive.popup-direction COMMAND interactive_quick_tests
     -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/tst_popup_direction.qml" -maxwarnings 0)
 set_tests_properties(interactive.popup-direction PROPERTIES LABELS interactive-overview TIMEOUT 180 RUN_SERIAL TRUE)

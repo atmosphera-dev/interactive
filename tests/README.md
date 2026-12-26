@@ -119,6 +119,15 @@ The native Space boundary uses the same ownership predicate plus Wayland checks.
 with active focus. It exercises Qt's own preedit and commit handling, but no input
 method or compositor text-input protocol.
 
+## Switch drags
+
+A `TestProbe` press, move and release on a switch's indicator is a drag once the
+move passes Qt's drag distance; a shorter one is a tap. These are QTest mouse and
+touch events, not compositor input. Qt Quick delivers a touch move with the next
+frame and merges it with later ones, so wait for the drag and its position before
+the next step. After a touch `cancel` or a failure, still send `release` so the
+next test starts without a pressed point.
+
 ## Native Space boundary
 
 `TestProbe.nativeKeyClick(hostItem, Qt.Key_Space)` is test-only. Its caller first

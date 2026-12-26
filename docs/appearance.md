@@ -83,6 +83,12 @@ typography forwards explicitly; popup/delegate color overrides remain local to
 those controls rather than inheriting the field's surface. The navigation row uses
 the exact accent of a menu highlight; a trailing check marks the committed value.
 
+With `keyed`, the application owns the selection of an ordinary combo:
+`selectedKey` is its input and `keyRequested(key)` the user's proposal. A missing
+key shows `placeholderText` in the placeholder color. A model refresh that
+replaces the highlighted row closes the popup without a request. See
+[letting the application decide](../USAGE.md#let-the-application-decide).
+
 ## Status Banner
 
 `IAStatusBanner` retains `title`, `message` and `validation`. Optional `iconName`
@@ -110,6 +116,9 @@ An explicit `stacked` value wins. Reflow keeps the same editor.
 tool button at the trailing edge, visible and in the tab order only while the
 value is modified. `resetRequested()` reports user activation only; the caller
 owns the value. See [offering a reset](../USAGE.md#show-changed-settings-and-offer-a-reset).
+
+`IAValueSlider` is a settings row with an `IASlider` and a readout. The readout
+reserves room for both ends of the range, so the track does not move with the text.
 
 ## Application Input
 
@@ -913,6 +922,13 @@ The shared choice lane keeps one logical horizontal anchor and mirrors its edge.
 Live direction and Leading/Trailing changes never transiently set opposing anchors,
 so check, radio and switch indicators retain natural dimensions. Switch thumb
 direction remains Qt's `visualPosition`, without a second mirror.
+
+With `controlled`, `IASwitch`, `IACheckBox` and `IARadioButton` draw the
+application's value and report a proposal through `checkedRequested(value)`, or
+`checkStateRequested(state)` for a tristate checkbox. A switch thumb follows the
+pointer during a drag and otherwise sits at the application's value. Input,
+focus, radio groups and accessible roles stay native. See
+[letting the application decide](../USAGE.md#let-the-application-decide).
 
 `IAMenuSeparator` and `IAToolSeparator` retain `foregroundColor`,
 `appearanceDiagnostics` and `resetAppearance()`, but use the sparse Foundation

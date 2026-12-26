@@ -25,6 +25,41 @@ T.RadioButton {
     property alias minimumHeight: appearance.minimumHeight
     readonly property alias appearanceDiagnostics: appearance.diagnostics
     function resetAppearance(): void { appearance.resetOverrides(); }
+
+    // With `controlled`, bind `checked` to the application's value. An activation
+    // only requests a new one.
+    property bool controlled: false
+    signal checkedRequested(bool value)
+    Accessible.role: Accessible.RadioButton
+    // Qt reports its own checkable input, which is off while controlled.
+    Accessible.onCheckableChanged: activation.keepCheckable()
+    onPressedChanged: activation.arm()
+    onCanceled: activation.armed = false
+    onClicked: activation.request()
+    // The application decides, so Qt must not toggle the control or its group.
+    Binding {
+        target: control
+        property: "checkable"
+        value: false
+        when: control.controlled
+    }
+    QtObject {
+        id: activation
+        // Released and not yet clicked. Auto-repeat clicks are not activations.
+        property bool armed: false
+        function arm(): void { armed = control.controlled && !control.pressed; }
+        function request(): void {
+            if (!armed)
+                return;
+            armed = false;
+            if (!(control.checked && control.autoExclusive))
+                control.checkedRequested(!control.checked);
+        }
+        function keepCheckable(): void {
+            if (control.controlled && !control.Accessible.checkable)
+                control.Accessible.checkable = true;
+        }
+    }
     IA.ControlAppearance { id: appearance; source: IA.Appearance; family: "choice" }
     implicitWidth: Math.max(implicitContentWidth + leftPadding + rightPadding, minimumHeight)
     implicitHeight: Math.max(Math.max(implicitContentHeight, implicitIndicatorHeight) + topPadding + bottomPadding, minimumHeight)

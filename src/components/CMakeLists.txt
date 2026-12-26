@@ -11,6 +11,7 @@ qt_add_qml_module(interactive_components SHARED
         IAColorDialog.qml
         IAFieldRow.qml
         IASettingsRow.qml
+        IAValueSlider.qml
         IAStatusBanner.qml
         IAEmptyState.qml
         RowBody.qml

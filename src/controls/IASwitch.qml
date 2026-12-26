@@ -26,6 +26,60 @@ T.Switch {
     property alias minimumHeight: appearance.minimumHeight
     readonly property alias appearanceDiagnostics: appearance.diagnostics
     function resetAppearance(): void { appearance.resetOverrides(); }
+
+    // With `controlled`, bind `checked` to the application's value. A tap, key or
+    // finished drag only requests a new one.
+    property bool controlled: false
+    signal checkedRequested(bool value)
+    Accessible.role: controlled || checkable ? Accessible.CheckBox : Accessible.Button
+    // Qt reports its own checkable input, which is off while controlled.
+    Accessible.onCheckableChanged: gesture.keepCheckable()
+    onPressXChanged: gesture.track()
+    onPressedChanged: gesture.pressChanged()
+    onCanceled: gesture.ready = false
+    onClicked: gesture.request()
+    // The application decides, so Qt must not toggle the control or its group.
+    Binding {
+        target: control
+        property: "checkable"
+        value: false
+        when: control.controlled
+    }
+    QtObject {
+        id: gesture
+        property bool dragging: false
+        // Released and not yet clicked, with the value to request.
+        property bool ready: false
+        property bool value: false
+        // A refused drag leaves Qt's position where it was dropped, so the thumb
+        // follows it only during a drag.
+        readonly property real visualPosition: !control.controlled || dragging ? control.visualPosition
+            : control.checked !== control.mirrored ? 1 : 0
+        function track(): void {
+            dragging = control.controlled && control.pressed && ChoiceDrag.held(control);
+        }
+        function pressChanged(): void {
+            ready = false;
+            if (control.controlled && !control.pressed) {
+                // Before Qt handles the release, which would install a dragged value.
+                const dragged = ChoiceDrag.release(control);
+                value = dragged ? control.position > 0.5 : !control.checked;
+                ready = true;
+            }
+            track();
+        }
+        function request(): void {
+            if (!ready)
+                return;
+            ready = false;
+            if (value !== control.checked)
+                control.checkedRequested(value);
+        }
+        function keepCheckable(): void {
+            if (control.controlled && !control.Accessible.checkable)
+                control.Accessible.checkable = true;
+        }
+    }
     IA.ControlAppearance { id: appearance; source: IA.Appearance; family: "choice" }
     implicitWidth: Math.max(implicitContentWidth + leftPadding + rightPadding, minimumHeight)
     implicitHeight: Math.max(Math.max(implicitContentHeight, implicitIndicatorHeight) + topPadding + bottomPadding, minimumHeight)
@@ -40,7 +94,7 @@ T.Switch {
         kind: IA.ChoiceIndicator.Toggle
         resolvedAppearance: appearance
         checked: control.checked
-        visualPosition: control.visualPosition
+        visualPosition: gesture.visualPosition
         controlEnabled: control.enabled
         down: control.down
         hovered: control.hovered

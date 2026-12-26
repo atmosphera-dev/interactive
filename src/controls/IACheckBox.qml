@@ -25,6 +25,27 @@ T.CheckBox {
     property alias minimumHeight: appearance.minimumHeight
     readonly property alias appearanceDiagnostics: appearance.diagnostics
     function resetAppearance(): void { appearance.resetOverrides(); }
+
+    // With `controlled`, bind `checked` (or `checkState` when tristate) to the
+    // application's value. An activation only requests a new one.
+    property bool controlled: false
+    signal checkedRequested(bool value)
+    signal checkStateRequested(int state)
+    nextCheckState: controlled ? () => activation.requestNext() : undefined
+    // Qt does not follow checkState here.
+    Accessible.checked: checked
+    Accessible.checkStateMixed: controlled && checkState === Qt.PartiallyChecked
+    QtObject {
+        id: activation
+        // Qt installs the returned state: the owner's, after it has answered.
+        function requestNext(): int {
+            if (control.tristate)
+                control.checkStateRequested((control.checkState + 1) % 3);
+            else if (control.checkable && !(control.checked && control.autoExclusive))
+                control.checkedRequested(!control.checked);
+            return control.checkState;
+        }
+    }
     IA.ControlAppearance { id: appearance; source: IA.Appearance; family: "choice" }
     implicitWidth: Math.max(implicitContentWidth + leftPadding + rightPadding, minimumHeight)
     implicitHeight: Math.max(Math.max(implicitContentHeight, implicitIndicatorHeight) + topPadding + bottomPadding, minimumHeight)

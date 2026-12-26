@@ -12,7 +12,7 @@ Ordinary Qt Controls are not an IA fallback.
 | 4 | Lists and scrolling | IAItemDelegate, IAScrollView, IAScrollBar |
 | 5 | Values | IASlider, IAProgressBar, IAColorWell, IAColorPlane |
 | 6 | Surfaces and overlays | IAPane, IAFrame, IAMenu, IAMenuItem, IAMenuSeparator, IAPopup, IADialog, IADialogButtonBox, standalone IAToolTip |
-| 7 | Compositions | IAFieldRow, IASettingsRow, IAStatusBanner, IAEmptyState, IAColorEditor, IAColorDialog |
+| 7 | Compositions | IAFieldRow, IASettingsRow, IAValueSlider, IAStatusBanner, IAEmptyState, IAColorEditor, IAColorDialog |
 
 The default appearance is Satin; its shared drawing lives in Foundation
 (`ControlBackground`, `PopupBackground`, `TabBackground`, `ValueThumb`,
@@ -29,6 +29,10 @@ Reset is a request to the application, which owns the value and its default.
 
 `IATextField` remains the native editor and adds an optional icon, Clear and caller
 action. `editCommitted` reports finished user edits; the application owns the value.
+
+`IACheckBox`, `IARadioButton` and `IASwitch` accept `controlled`, and an ordinary
+`IAComboBox` accepts `keyed`: the application owns the value and a user action only
+requests a change. `IAValueSlider` does the same for a slider with a formatted value.
 
 `IAColorWell` owns native sample/custom buttons and a quick IAMenu, not a full
 color dialog. Its focused suite and separate native state captures cover its

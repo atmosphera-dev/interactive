@@ -24,6 +24,14 @@ publish one on demand with `commitEdit(endGesture)`. It also accepts a leading
 `iconSource`, an undoable Clear action (`showClear`, `clearText`) and your own
 `trailingContent`. Fields that use none of these look and behave as before.
 
+`IASwitch`, `IACheckBox` and `IARadioButton` accept `controlled`: they show the
+application's value and ask for a change with `checkedRequested(value)` (or
+`checkStateRequested(state)`). An ordinary `IAComboBox` does the same by key with
+`keyed`, `selectedKey` and `keyRequested(key)`, and shows `placeholderText` for a
+missing key. `IASlider` gains `commitEdit(endGesture)`, `dragging` and gesture
+signals, and the new `IAValueSlider` is a settings row with a slider and its
+formatted value. Defaults are unchanged.
+
 Added `cmake --install` support and a relocatable `find_package(InterActive CONFIG)`
 package with the `InterActive::Foundation`, `InterActive::Controls` and
 `InterActive::Components` targets, public Foundation headers and the QML modules.

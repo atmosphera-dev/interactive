@@ -181,7 +181,7 @@ result so the explanation and outline agree. IA does not validate your data.
 | 4 | Choose one value | `IARadioButton` for visible alternatives, `IASegmentedControl` for a short set of peers, or `IAComboBox` for a longer list. |
 | 5 | Change pages | `IATabBar` with `IATabButton` children. Bind a `StackLayout`'s `currentIndex` to the bar's `currentIndex`. |
 | 6 | Select an item | `IAItemDelegate` in a `ListView`. Bind `highlighted` to the selection; use `selectionMark` when the committed choice differs from the navigation highlight. |
-| 7 | Adjust or display a number | `IASlider` for input, `IAProgressBar` for a readout. Set `from`, `to` and `value` in the same units. |
+| 7 | Adjust or display a number | `IASlider` for input, `IAValueSlider` for a setting with a label and formatted value, `IAProgressBar` for a readout. Set `from`, `to` and `value` in the same units. |
 | 8 | Explain an outcome | `IAStatusBanner` for feedback within a populated page. `IAEmptyState` for an empty collection. Set `actionText` and handle `onActionRequested` for a next step. |
 | 9 | Show more actions or request a decision | `IAMenu` for commands, `IAPopup` for custom transient content, `IADialog` for a decision or editing task. |
 
@@ -226,6 +226,88 @@ use `onClicked` with `checked`. For segments, handle `activated(index)`
 and use `setCurrentIndex(index)` when changing selection from code without
 breaking an existing binding. [Segment and switch behavior](docs/appearance.md#segmented-choices-and-switch-rows)
 also covers keyboard navigation and right-to-left layouts.
+
+### Let the application decide
+
+By default a choice changes itself, then reports it. When your application can
+refuse, correct or delay a change, show its value instead:
+
+```qml
+IASwitch {
+    text: qsTr("Always on top")
+    controlled: true
+    checked: settings.alwaysOnTop
+    onCheckedRequested: value => settings.requestAlwaysOnTop(value)
+}
+```
+
+Here `settings` is your own object. A tap, key, drag or accessible action asks
+once. The switch keeps showing `checked` until your value changes, so ignoring a
+request needs no code to undo it.
+
+- `IACheckBox` and `IARadioButton` work the same way. For a `tristate` checkbox,
+  bind `checkState` and handle `onCheckStateRequested`.
+- Bind each radio to the same value, such as `checked: settings.delivery === "daily"`.
+  A selected radio does not ask again. Set `autoExclusive: false` on one that can
+  be turned off, including in a `ButtonGroup` that is not exclusive.
+- Leave `checkable`, and a checkbox's `nextCheckState`, to the control. Read
+  `checked` rather than a switch's `position`, which can keep a refused drag.
+- A checkable `Action` keeps its own state. Use it or `controlled`, not both.
+
+For an ordinary combo, set `keyed`, bind `selectedKey` and handle `onKeyRequested`:
+
+```qml
+IAComboBox {
+    Accessible.name: qsTr("Position")
+    model: [
+        { label: qsTr("Top right"), key: "top-right" },
+        { label: qsTr("Bottom right"), key: "bottom-right" }
+    ]
+    textRole: "label"
+    valueRole: "key"
+    keyed: true
+    selectedKey: settings.position
+    placeholderText: qsTr("Choose a position")
+    onKeyRequested: key => settings.requestPosition(key)
+}
+```
+
+The selection follows its key when rows move or reload. The placeholder shows
+while no row has the key; an empty string is a key like any other. Give every row
+a unique key, and use one type for all keys and `selectedKey`: Qt compares them,
+and can treat values of different types as equal. Do not also assign `currentIndex`
+or `currentValue`.
+
+`onKeyRequested` runs once per choice, even of the row already selected. A choice
+from the popup is reported after the popup has closed, so the handler may replace
+the model; a key press on a closed combo is reported at once. Use its `key`
+argument, not `currentValue`, which still holds your value. Editable combos ignore
+`keyed`.
+
+`IAValueSlider`, from `InterActive.Components`, is a settings row with a slider and
+its value as text:
+
+```qml
+IAValueSlider {
+    Layout.fillWidth: true
+    label: qsTr("Auto-hide after")
+    from: 500
+    to: 5000
+    stepSize: 100
+    live: false
+    value: settings.hideDelay
+    valueText: qsTr("%1 s").arg((previewValue / 1000).toLocaleString(Qt.locale(), "f", 1))
+    onValueRequested: value => settings.requestHideDelay(value)
+}
+```
+
+With `live: false` a drag asks once, on release, and only if it ends at a different
+value than it started from. Keys, and the wheel if you enable it, ask at each step.
+`moved(value)` follows the handle in both modes. A canceled drag returns to your
+value without a request; live changes you already accepted stay. The row's reset
+options work as [described below](#show-changed-settings-and-offer-a-reset). Before
+closing or applying, call `commitEdit(true)` on the row's `focusTarget`, which is
+its slider, to finish a drag.
 
 ### Act on a finished text edit
 
