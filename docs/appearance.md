@@ -75,6 +75,23 @@ share one centerline; titles/actions elide on one line while messages may wrap.
 Message-only callers and existing validation surface/text roles are retained.
 `Presentation.Valid` adds the quiet success surface and text, also as a field outline.
 
+## Settings And Field Rows
+
+`IASettingsRow` and `IAFieldRow` share one internal layout. A settings row puts
+help under the label and its control beside or below them. A field row puts the
+editor under an emphasized label, then help, then the validation message. Only
+the message takes the validation color. Labels, help and messages are plain text
+and wrap; empty parts take no space.
+
+A settings row stacks below 300 px, or when the control's natural width leaves
+less than half the row (or the text's own width, if smaller) for the label.
+An explicit `stacked` value wins. Reflow keeps the same editor.
+
+`modified` shows an `accentText` dot beside the label. `showReset` reserves one
+tool button at the trailing edge, visible and in the tab order only while the
+value is modified. `resetRequested()` reports user activation only; the caller
+owns the value. See [offering a reset](../USAGE.md#show-changed-settings-and-offer-a-reset).
+
 ## Application Input
 
 Import `InterActive.Foundation` for the engine-local `Appearance` singleton.
@@ -546,11 +563,11 @@ is separate from color-only updates; IA does not introduce a workaround for it.
 | 6 | `motion.disabledOpacity` | 1 | qreal `[0, 1]` |
 | 7 | `motion.pressInsetOpacity` | 0.16 | qreal `[0, 1]` |
 | 8 | `icons.strokeWidth` | 1.5 logical px | qreal `[0.25, 16]` |
-| 9 | `icons.check`, `minus`, `chevronDown`, `chevronRight`, `close`, `search` | QUrl values below | Absolute asset URL |
+| 9 | `icons.check`, `minus`, `chevronDown`, `chevronRight`, `close`, `search`, `reset` | QUrl values below | Absolute asset URL |
 
 Icon URLs default to `qrc:/qt/qml/InterActive/Foundation/icons/` followed by
 `check.svg`, `minus.svg`, `chevron-down.svg`, `chevron-right.svg`, `close.svg`,
-and `search.svg`, respectively. Resource authors must register these exact paths.
+`search.svg` and `reset.svg`, respectively. Resource authors must register these exact paths.
 Foundation's C++ resolver does not load or verify assets. Overrides accept QUrl
 or string values using `qrc`, `file`, `https`, `http`, or `data`; relative URLs are
 rejected to avoid caller-dependent resolution. Token presence is not proof of

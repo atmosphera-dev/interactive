@@ -72,6 +72,28 @@ bool verifySaveForm(QQuickWindow *window)
     return ok;
 }
 
+bool verifySettingReset(QQuickWindow *window)
+{
+    auto *row = window->findChild<QQuickItem *>("alertsRow");
+    auto *toggle = window->findChild<QQuickItem *>("alertsSwitch");
+    // Every row has a reset action; use the one this row owns.
+    auto *reset = row ? row->findChild<QQuickItem *>("iaRowReset") : nullptr;
+    if (!check(row && toggle && reset, "the settings row and its reset action are created"))
+        return false;
+
+    bool ok = check(!reset->isVisible(), "an unchanged setting offers no reset");
+    QTest::mouseClick(window, Qt::LeftButton, {}, centerOf(toggle));
+    ok &= check(!window->property("alerts").toBool(), "the switch changes the setting");
+    ok &= check(reset->isVisible(), "a changed setting offers reset");
+
+    QTest::mouseClick(window, Qt::LeftButton, {}, centerOf(reset));
+    ok &= check(window->property("alerts").toBool(), "reset restores the setting");
+    ok &= check(toggle->property("checked").toBool(), "the switch shows the restored value");
+    ok &= check(!reset->isVisible(), "reset is withdrawn once the setting is restored");
+    ok &= check(window->property("savedName") == "ava", "reset leaves other values alone");
+    return ok;
+}
+
 bool verifyLiveAccent(QQuickWindow *window, InterActive::Appearance *appearance)
 {
     auto *button = window->findChild<QQuickItem *>("saveButton");
@@ -117,6 +139,7 @@ int main(int argc, char **argv)
         return 1;
 
     ok &= verifySaveForm(window);
+    ok &= verifySettingReset(window);
     ok &= verifyLiveAccent(window, appearance);
     if (!ok)
         return 1;

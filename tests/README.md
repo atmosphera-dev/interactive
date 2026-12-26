@@ -50,8 +50,8 @@ findings. The native input setup and outcome requirements below remain unchanged
 
 `tests/installed` is a separate application that uses only an installed InterActive.
 It loads all three QML modules, types a name, clicks Save, checks the resulting
-control and component state, then changes the accent live and checks the rendered
-button. It prints `InterActive installed consumer: PASS`, or exits nonzero with the
+control and component state, switches a setting off and resets it, then changes the
+accent live and checks the rendered button. It prints `InterActive installed consumer: PASS`, or exits nonzero with the
 failed check. The main build and hosted CI do not run it.
 
 Run these commands from a Git checkout in the test environment. They test the

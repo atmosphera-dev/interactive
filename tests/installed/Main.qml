@@ -14,6 +14,7 @@ Window {
     color: IA.Appearance.colors.canvas
 
     property string savedName: ""
+    property bool alerts: true
 
     ColumnLayout {
         anchors.fill: parent
@@ -46,6 +47,24 @@ Window {
             Layout.fillWidth: true
             validation: root.savedName.length > 0 ? IA.Presentation.Valid : IA.Presentation.Warning
             message: root.savedName.length > 0 ? "Saved " + root.savedName : "Not saved"
+        }
+        IASettingsRow {
+            objectName: "alertsRow"
+            Layout.fillWidth: true
+            label: "Alerts"
+            modified: !root.alerts
+            showReset: true
+            defaultText: "Default: on"
+            focusTarget: alertsSwitch
+            onResetRequested: root.alerts = true
+
+            IASwitch {
+                id: alertsSwitch
+                objectName: "alertsSwitch"
+                Accessible.name: "Alerts"
+                checked: root.alerts
+                onClicked: root.alerts = checked
+            }
         }
         Item { Layout.fillHeight: true }
     }

@@ -12,6 +12,13 @@ Added `labelSize`, `titleSize` and `actionWeight` tokens, `Presentation`
 and `pressedBackgroundColor` on IAButton and IAToolButton. Dialog Discard buttons
 are quiet. Dialog titles follow `titleSize` instead of `headingSize`.
 
+`IASettingsRow` and `IAFieldRow` can mark a changed value, show its default and
+offer a reset (`modified`, `defaultText`, `showReset`, `resetRequested()`), and
+accept an icon, custom help and a trailing action. Added the `icons.reset` token.
+Field help now stays visible above a validation message instead of being replaced,
+labels wrap instead of eliding, and row text is always plain text. Settings rows
+also stack when a wide control leaves too little room for the label.
+
 Added `cmake --install` support and a relocatable `find_package(InterActive CONFIG)`
 package with the `InterActive::Foundation`, `InterActive::Controls` and
 `InterActive::Components` targets, public Foundation headers and the QML modules.

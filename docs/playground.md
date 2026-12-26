@@ -77,6 +77,7 @@ skipped, blacklisted, or expected-failure cases do not satisfy a required check.
 | 22 | `interactive.combo-box` | String/role models, exact custom values, user-only activation, native popup opening and real Item/Window hosting, keyboard/pointer selection, editable input, inherited/swatches, live appearance, RTL/density/font geometry and bottom-edge flipping. |
 | 23 | `interactive.status-banner` | Optional icon/action lanes, no empty action footprint, title/action elision, message wrapping, native keyboard/pointer action outcomes, validation roles, RTL and enlarged touch text. |
 | 24 | `interactive.satin` | Lit face, lift and press; selected-row check, RTL lane and opt-out; combo alignment, highlight and committed check; Item/Window popup depth; dialog title and shortcut sizes; value thumb focus; success banner. |
+| 25 | `interactive.settings-rows` | Shared settings/field layout at wide and narrow widths, automatic and explicit stacking, reading order, empty/custom/control-only rows, one accessible description; refused, accepted, delayed and disabled reset by pointer, touch and native Space with focus return; default tooltip; LTR/RTL, light/dark, touch and enlarged text; retained editor, selection and bindings. |
 
 The dialog-header suite also checks permanent title separators and the absence
 of duplicate fold lines at the start, middle and end, with custom/absent header

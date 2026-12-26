@@ -141,7 +141,7 @@ Window {
             IATextField {
                 Layout.fillWidth: true
                 Accessible.name: nameRow.label
-                Accessible.description: nameRow.message || nameRow.description
+                Accessible.description: nameRow.accessibleDescription
                 validation: nameRow.validation
                 text: root.draftName
                 onTextEdited: root.draftName = text
@@ -167,8 +167,8 @@ Window {
 
 The example saves in memory. In an application, keep the draft separate
 from persisted data and update the saved value when the write succeeds.
-`IAFieldRow` places its children in the editor lane. Its `message` replaces
-`description` while nonempty. Bind the row and field to the same validation
+`IAFieldRow` places its children in the editor lane. Its `message` appears
+below `description`, so the help stays visible with an error. Bind the row and field to the same validation
 result so the explanation and outline agree. IA does not validate your data.
 
 ## Choose a control
@@ -226,6 +226,53 @@ use `onClicked` with `checked`. For segments, handle `activated(index)`
 and use `setCurrentIndex(index)` when changing selection from code without
 breaking an existing binding. [Segment and switch behavior](docs/appearance.md#segmented-choices-and-switch-rows)
 also covers keyboard navigation and right-to-left layouts.
+
+### Show changed settings and offer a reset
+
+`IASettingsRow` and `IAFieldRow` can mark a changed value and offer to reset
+it. The row only asks: your application restores the value and decides when
+the setting counts as modified. This row goes in the form's `ColumnLayout`:
+
+```qml
+IASettingsRow {
+    id: alerts
+    Layout.fillWidth: true
+    label: qsTr("Always on top")
+    description: qsTr("Display above fullscreen windows.")
+    property bool value: true
+
+    modified: value !== true
+    showReset: true
+    defaultText: qsTr("Default: on")
+    focusTarget: alertsSwitch
+    onResetRequested: value = true
+
+    IASwitch {
+        id: alertsSwitch
+        Accessible.name: alerts.label
+        Accessible.description: alerts.accessibleDescription
+        checked: alerts.value
+        onClicked: alerts.value = checked
+    }
+}
+```
+
+- `modified` shows a dot beside the label and, with `showReset`, the reset
+  action. Keep `showReset` set for a resettable setting so its lane stays
+  reserved and the editor doesn't move.
+- `defaultText` is the whole tooltip, already translated. It appears for the
+  reset action, and for the label or a keyboard-focused `focusTarget` while
+  there is nothing to reset.
+- Leave the value alone to refuse a reset. The marker, action and focus stay.
+  To answer later, update the value when your operation completes.
+- `focusTarget` receives focus when the action disappears while focused. Focus
+  that has already moved elsewhere is left there.
+- `accessibleDescription` combines help, default and validation for the editor.
+  `resetText` replaces the accessible name "Reset <label>".
+
+Both rows also take an `iconSource`, `descriptionContent` in place of plain
+help, and `trailingContent` for your own action. Keep `description` set with
+custom content: it still supplies the accessible text.
 
 ### Distinguish actions from validation
 
@@ -363,7 +410,9 @@ the [playground picker adapter](examples/playground/PaletteColorPicker.qml).
 - Let layouts allocate width and controls report their implicit height.
   Use `IA.Appearance.metrics.spacingS` or `spacingL` for gaps. A fixed
   32 px height can clip larger fonts and touch targets.
-- Let `IASettingsRow` stack the control below its label at narrow widths.
+- Let `IASettingsRow` stack the control below its label at narrow widths, or
+  when a wide editor leaves too little room for the text. Set `stacked` to
+  choose yourself.
   For long forms, put the layout in an `IAScrollView` with a bounded
   viewport. Keep the same editors alive across reflow and theme changes.
 - Give unlabeled controls an `Accessible.name`. Keep native keyboard and
