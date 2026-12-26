@@ -34,11 +34,12 @@ T.Slider {
     function commitEdit(endGesture: bool): bool {
         if (endGesture)
             gesture.finish();
-        return !gesture.active || publishesLive;
+        return !gesture.active || (publishesLive && !gesture.isBehind());
     }
     SliderGesture {
         id: gesture
         slider: control
+        snapsOnRelease: control.snapMode === T.Slider.SnapOnRelease
         onStarted: control.gestureStarted()
         onFinished: control.gestureFinished()
         onCanceled: control.gestureCanceled()

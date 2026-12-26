@@ -11,6 +11,37 @@ T.ToolTip {
         source: control.T.Overlay.overlay
         contentItem: control._popupDirectionReady ? control.contentItem : null
     }
+    // Qt keeps an open popup inside the window even after its anchor scrolls away.
+    // Frames the window already draws are enough to notice; a closed tip ignores them.
+    readonly property Connections _anchorFrames: Connections {
+        target: control.visible && control.parent ? control.parent.Window.window : null
+        function onAfterAnimating(): void {
+            if (control._anchorClipped())
+                control.close();
+        }
+    }
+    // True when clipping ancestors and the window leave none of the anchor showing.
+    function _anchorClipped(): bool {
+        let from = control.parent;
+        // An anchor without an area is only a position, so nothing of it can be hidden.
+        if (!from || from.width <= 0 || from.height <= 0)
+            return false;
+        let area = Qt.rect(0, 0, from.width, from.height);
+        for (let item = from.parent; item; item = item.parent) {
+            // The topmost item spans the window.
+            if (!item.clip && item.parent)
+                continue;
+            const mapped = from.mapToItem(item, area);
+            const left = Math.max(mapped.x, 0), top = Math.max(mapped.y, 0);
+            const right = Math.min(mapped.x + mapped.width, item.width);
+            const bottom = Math.min(mapped.y + mapped.height, item.height);
+            if (right <= left || bottom <= top)
+                return true;
+            area = Qt.rect(left, top, right - left, bottom - top);
+            from = item;
+        }
+        return false;
+    }
     property alias backgroundColor: appearance.backgroundColor
     property alias foregroundColor: appearance.foregroundColor
     property alias borderColor: appearance.borderColor

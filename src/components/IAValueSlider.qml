@@ -132,7 +132,8 @@ IASettingsRow {
         snapMode: T.Slider.SnapAlways
         // Always live natively, so a canceled drag can return to the owner's value.
         live: true
-        publishesLive: root.live
+        // Turning live on requests nothing, so an earlier movement stays unpublished.
+        publishesLive: root.live && root.sameValue(slider.value, root._published)
         Accessible.name: root.accessibleName
         Accessible.description: [root.valueText, root.accessibleDescription].filter(part => part.length > 0).join("\n")
         onValueChanged: root._propose()

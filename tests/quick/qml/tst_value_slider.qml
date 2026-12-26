@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import QtQuick
+import QtQuick.Templates as T
 import QtTest
 import InterActive
 import InterActive.Components
@@ -597,6 +598,236 @@ Item {
             compare(slider.gestures, 2);
             slider.source = 35;
             compare(slider.value, 35, "the consumer's binding survives");
+        }
+        // Turning live on publishes nothing by itself, so the drag stays unpublished
+        // until its value is requested.
+        function test_liveEnabledDuringDeferredDrag_data(): var {
+            return [{tag: "release", end: "release"}, {tag: "finish", end: "finish"},
+                    {tag: "move", end: "move"}, {tag: "cancel", end: "cancel"}];
+        }
+        function test_liveEnabledDuringDeferredDrag(data: var): void {
+            const row = createRow({live: false}), slider = row.slider;
+            press(slider, 50);
+            move(slider, 70);
+            compare(row.requests, []);
+            compare(slider.commitEdit(false), false);
+            row.live = true;
+            const published = slider.commitEdit(false);
+            compare(published, row.stored === 70, "success means that the owner was asked");
+            compare(row.pressed, true, "sampling does not end the drag");
+            shows(row, 70, "still previewed");
+            const before = row.requests.length;
+            if (data.end === "move") {
+                move(slider, 80);
+                compare(row.stored, 80);
+                compare(slider.commitEdit(false), true, "live movement is published");
+                release(slider, 80);
+                compare(row.requests.slice(before), [80]);
+                shows(row, 80, "released");
+                return;
+            }
+            if (data.end === "cancel") {
+                row.enabled = false;
+                release(slider, 70);
+                row.enabled = true;
+                frame(row);
+                compare(row.requests.length, before, "a lost grab requests nothing");
+                shows(row, row.stored, "canceled");
+                return;
+            }
+            if (data.end === "finish")
+                compare(slider.commitEdit(true), true);
+            release(slider, 70);
+            compare(row.requests, [70], "requested once");
+            compare(row.stored, 70);
+            shows(row, 70, "ended");
+        }
+        // The same switch on a native slider: Qt leaves value alone until the next
+        // movement or release.
+        function test_plainLiveEnabledDuringDrag_data(): var {
+            return [{tag: "release", finish: false}, {tag: "finish", finish: true}];
+        }
+        function test_plainLiveEnabledDuringDrag(data: var): void {
+            const slider = create(plainSlider, {live: false});
+            press(slider, 50);
+            move(slider, 70);
+            slider.live = true;
+            compare(slider.commitEdit(false), slider.value === 70, "success means that value is current");
+            compare(slider.pressed, true);
+            if (data.finish)
+                compare(slider.commitEdit(true), true);
+            release(slider, 70);
+            compare(slider.value, 70);
+            fuzzyCompare(slider.position, 0.7, 1e-6);
+            slider.source = 35;
+            compare(slider.value, 35, "the consumer's binding survives");
+        }
+
+        function pointAt(slider: IASlider, value: real): point {
+            if (slider.horizontal)
+                return Qt.point(xAt(slider, value), slider.height / 2);
+            const thumb = slider.handle.height;
+            const position = (value - slider.from) / (slider.to - slider.from);
+            return Qt.point(slider.width / 2,
+                            slider.topPadding + thumb / 2 + (1 - position) * (slider.availableHeight - thumb));
+        }
+        // Drags from 50 and ends natively or with commitEdit(true).
+        function endDrag(data: var, commit: bool): var {
+            const slider = create(plainSlider, {live: data.live, stepSize: 10, snapMode: data.snap});
+            if (data.vertical) {
+                slider.orientation = Qt.Vertical;
+                slider.height = 300;
+            }
+            slider.LayoutMirroring.enabled = data.rtl;
+            frame(slider);
+            const from = pointAt(slider, 50), to = pointAt(slider, data.to);
+            verify(TestProbe.press(slider, from.x, from.y));
+            verify(TestProbe.move(slider, to.x, to.y));
+            if (commit) {
+                compare(slider.commitEdit(true), true);
+                compare(slider.pressed, false);
+            } else {
+                verify(TestProbe.release(slider, to.x, to.y));
+            }
+            const result = {value: slider.value, position: slider.position};
+            if (commit) {
+                const later = pointAt(slider, 90);
+                verify(TestProbe.move(slider, later.x, later.y));
+                verify(TestProbe.release(slider, later.x, later.y));
+                compare(slider.value, result.value, "the rest of the drag is ignored");
+                compare(slider.position, result.position, "and does not move the handle");
+            }
+            const thumb = slider.handle.mapToItem(slider, slider.handle.width / 2, slider.handle.height / 2);
+            const expected = pointAt(slider, 100 * result.position);
+            fuzzyCompare(thumb.x, expected.x, 0.5, "handle x");
+            fuzzyCompare(thumb.y, expected.y, 0.5, "handle y");
+            compare(slider.gestures, 1);
+            slider.source = 35;
+            compare(slider.value, 35, "the consumer's binding survives");
+            slider.visible = false;
+            return result;
+        }
+        function test_finishMatchesNativeRelease_data(): var {
+            const rows = [];
+            const modes = [["always", T.Slider.SnapAlways], ["on-release", T.Slider.SnapOnRelease],
+                           ["none", T.Slider.NoSnap]];
+            for (const [name, snap] of modes)
+                for (const live of [true, false])
+                    // 54 keeps the starting value of 50; 57 becomes 60.
+                    for (const to of [54, 57])
+                        for (const layout of ["ltr", "rtl", "vertical"])
+                            rows.push({tag: [name, live ? "live" : "deferred", to, layout].join("-"), snap: snap,
+                                       live: live, to: to, rtl: layout === "rtl", vertical: layout === "vertical"});
+            return rows;
+        }
+        function test_finishMatchesNativeRelease(data: var): void {
+            const released = endDrag(data, false), finished = endDrag(data, true);
+            compare(released.value, data.to === 54 ? 50 : 60, "Qt steps the value in every snap mode");
+            if (data.snap !== T.Slider.NoSnap)
+                fuzzyCompare(released.position, released.value / 100, 1e-6, "Qt snaps the handle on release");
+            fuzzyCompare(finished.value, released.value, 1e-6, "value");
+            fuzzyCompare(finished.position, released.position, 1e-6, "handle position");
+        }
+        function test_finishByTouchSettlesHandle_data(): var {
+            return [{tag: "live", live: true}, {tag: "deferred", live: false}];
+        }
+        function test_finishByTouchSettlesHandle(data: var): void {
+            const slider = create(plainSlider, {live: data.live, stepSize: 10, snapMode: T.Slider.SnapOnRelease});
+            touch(slider, "press", 50);
+            touch(slider, "move", 74);
+            tryVerify(() => Math.abs(slider.position - 0.74) < 0.01);
+            compare(slider.commitEdit(true), true);
+            compare(slider.value, 70);
+            fuzzyCompare(slider.position, 0.7, 1e-6);
+            compare(slider.pressed, false);
+            touch(slider, "move", 90);
+            frame(slider);
+            touch(slider, "release", 90);
+            compare(slider.value, 70, "the rest of the touch is ignored");
+            compare(slider.gestures, 1);
+            touch(slider, "press", 70);
+            touch(slider, "release", 20);
+            compare(slider.value, 20, "the next touch works");
+            compare(slider.gestures, 2);
+        }
+        // A press that has not moved the handle must not turn into a tap.
+        function test_finishUnmovedTouch(): void {
+            const slider = create(plainSlider, {live: false, stepSize: 10, snapMode: T.Slider.SnapOnRelease});
+            touch(slider, "press", 80);
+            compare(slider.commitEdit(true), true);
+            compare(slider.value, 50);
+            fuzzyCompare(slider.position, 0.5, 1e-6);
+            touch(slider, "release", 80);
+            compare(slider.value, 50);
+        }
+        // The layout can take away all of the handle's travel during a drag. Its
+        // position, and so the unpublished value, is still there.
+        function test_finishWithoutTravel_data(): var {
+            const rows = [];
+            const modes = [["always", T.Slider.SnapAlways], ["on-release", T.Slider.SnapOnRelease],
+                           ["none", T.Slider.NoSnap]];
+            for (const [name, snap] of modes)
+                for (const enable of [false, true])
+                    for (const vertical of [false, true])
+                        rows.push({tag: [name, enable ? "live-enabled" : "deferred",
+                                         vertical ? "vertical" : "horizontal"].join("-"),
+                                   snap: snap, enable: enable, vertical: vertical});
+            return rows;
+        }
+        function test_finishWithoutTravel(data: var): void {
+            const slider = create(plainSlider, {live: false, stepSize: 10, snapMode: data.snap});
+            if (data.vertical) {
+                slider.orientation = Qt.Vertical;
+                slider.height = 300;
+                frame(slider);
+            }
+            const from = pointAt(slider, 50), to = pointAt(slider, 70);
+            verify(TestProbe.press(slider, from.x, from.y));
+            verify(TestProbe.move(slider, to.x, to.y));
+            compare(slider.value, 50);
+            if (data.enable)
+                slider.live = true;
+            if (data.vertical) {
+                slider.height = slider.topPadding + slider.bottomPadding + slider.handle.height;
+                compare(slider.availableHeight - slider.handle.height, 0, "no travel");
+            } else {
+                slider.width = slider.leftPadding + slider.rightPadding + slider.handle.width;
+                compare(slider.availableWidth - slider.handle.width, 0, "no travel");
+            }
+            compare(slider.commitEdit(false), false);
+            compare(slider.commitEdit(true), true);
+            compare(slider.value, 70, "the drag is not lost");
+            compare(slider.pressed, false);
+            compare(slider.gestures, 1);
+            slider[data.vertical ? "height" : "width"] = 300;
+            frame(slider);
+            fuzzyCompare(slider.position, 0.7, 1e-6);
+            const thumb = slider.handle.mapToItem(slider, slider.handle.width / 2, slider.handle.height / 2);
+            const expected = pointAt(slider, 70);
+            fuzzyCompare(thumb.x, expected.x, 0.5, "handle x");
+            fuzzyCompare(thumb.y, expected.y, 0.5, "handle y");
+            slider.source = 35;
+            compare(slider.value, 35, "the consumer's binding survives");
+        }
+        // Handlers run while the finish is still settling the slider.
+        function test_plainReentrantFinish_data(): var {
+            return [{tag: "value", signal: "valueChanged"}, {tag: "pressed", signal: "pressedChanged"},
+                    {tag: "finished", signal: "gestureFinished"}];
+        }
+        function test_plainReentrantFinish(data: var): void {
+            const slider = create(plainSlider, {live: false, stepSize: 10, snapMode: T.Slider.SnapOnRelease});
+            const results = [];
+            press(slider, 50);
+            move(slider, 74);
+            slider[data.signal].connect(() => results.push(slider.commitEdit(true)));
+            compare(slider.commitEdit(true), true);
+            compare(results, [true]);
+            compare(slider.value, 70);
+            fuzzyCompare(slider.position, 0.7, 1e-6);
+            compare(slider.gestures, 1, "one drag finishes once");
+            release(slider, 90);
+            compare(slider.value, 70);
+            compare(slider.gestures, 1);
         }
     }
 }

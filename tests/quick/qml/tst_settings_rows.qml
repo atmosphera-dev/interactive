@@ -53,6 +53,51 @@ Item {
         }
     }
     Component {
+        id: scrolledAlerts
+        Flickable {
+            readonly property AlertsRow row: scrolledRow
+            x: 40
+            y: 200
+            width: 560
+            height: 120
+            contentWidth: width
+            contentHeight: 900
+            clip: true
+            AlertsRow { id: scrolledRow; y: 40 }
+        }
+    }
+    Component {
+        id: clippedTip
+        Item {
+            readonly property Item outer: outerClip
+            readonly property Item inner: innerClip
+            readonly property Item anchor: tipAnchor
+            readonly property IAToolTip tip: anchorTip
+            Item {
+                id: outerClip
+                x: 40
+                y: 80
+                width: 300
+                height: 200
+                clip: true
+                Item {
+                    id: innerClip
+                    width: 300
+                    height: 150
+                    clip: true
+                    Item {
+                        id: tipAnchor
+                        x: 20
+                        y: 60
+                        width: 60
+                        height: 20
+                        IAToolTip { id: anchorTip; text: "Hint"; delay: 0; timeout: -1 }
+                    }
+                }
+            }
+        }
+    }
+    Component {
         id: addressRow
         IAFieldRow {
             id: address
@@ -451,6 +496,124 @@ Item {
             tryVerify(() => shownTip(row) === "");
             focusByKeyboard(reset);
             tryVerify(() => shownTip(row) === "Default: on");
+        }
+        function test_stackedTip_data(): var {
+            return [
+                {tag: "compact-ltr", width: 340, touch: false, rtl: false},
+                {tag: "compact-rtl", width: 340, touch: false, rtl: true},
+                {tag: "touch-ltr", width: 540, touch: true, rtl: false},
+                {tag: "touch-rtl", width: 540, touch: true, rtl: true}
+            ];
+        }
+        function test_stackedTip(data: var): void {
+            setAppearance({density: data.touch ? "touch" : "compact"});
+            const page = create(alertsPage, {}), row = page.row;
+            const gap = IA.Appearance.metrics.spacingXS;
+            row.LayoutMirroring.enabled = data.rtl;
+            row.LayoutMirroring.childrenInherit = true;
+            row.width = data.width;
+            row.stacked = true;
+            row.value = false;
+            frame(row);
+            const reset = findChild(row, "iaRowReset"), help = findChild(row, "iaRowHelp"),
+                tip = findChild(row, "iaRowDefaultTip");
+            verify(TestProbe.move(scene, 1, scene.height - 1));
+            focusByKeyboard(reset);
+            tryCompare(tip, "opened", true);
+            frame(row);
+            let at = bounds(reset, row), shown = bounds(tip.background, row);
+            verify(shown.width > at.width + 4, "the edges tell trailing from centered");
+            near(shown.top, at.bottom + gap, "the tip opens below reset");
+            near(data.rtl ? shown.left : shown.right, data.rtl ? at.left : at.right, "level with its trailing edge");
+            verify(shown.top >= bounds(help, row).bottom, "the help stays readable");
+
+            // With no room underneath, the tip flips rather than cover the action.
+            page.y += TestProbe.hostWindow(row).height - bounds(reset, scene).bottom - gap;
+            frame(row);
+            tryVerify(() => bounds(tip.background, row).bottom <= bounds(reset, row).top, 5000,
+                "the tip flips above at the window's end");
+            page.y = 80;
+
+            row.stacked = false;
+            row.width = 540;
+            frame(row);
+            at = bounds(reset, row);
+            shown = bounds(tip.background, row);
+            near(shown.bottom, at.top - gap, "an inline reset keeps its tip above");
+        }
+        function test_otherTipsStayAbove(): void {
+            const row = create(alertsPage, {}).row;
+            row.stacked = true;
+            const field = create(addressRow, {y: 320, showReset: true, modified: true, defaultText: "Default: empty"});
+            verify(TestProbe.move(scene, 1, scene.height - 1));
+            for (const part of [{row: row, focus: row.editor, anchor: "iaRowLabel"},
+                                {row: field, focus: findChild(field, "iaRowReset"), anchor: "iaRowReset"}]) {
+                const tip = findChild(part.row, "iaRowDefaultTip"), anchor = findChild(part.row, part.anchor);
+                focusByKeyboard(part.focus);
+                tryCompare(tip, "opened", true);
+                frame(part.row);
+                const at = bounds(anchor, part.row), shown = bounds(tip.background, part.row);
+                near(shown.bottom, at.top - IA.Appearance.metrics.spacingXS, part.anchor);
+                near(shown.left + shown.width / 2, at.left + at.width / 2, part.anchor + " centered");
+            }
+        }
+        function test_scrolledTip_data(): var {
+            return [{tag: "reset", modified: true}, {tag: "label", modified: false}];
+        }
+        function test_scrolledTip(data: var): void {
+            // The tip's own timeout must not be what closes it here.
+            setAppearance({tokens: {motion: {tooltipDelay: 0, tooltipTimeout: 60000}}});
+            const view = create(scrolledAlerts, {}), row = view.row;
+            row.value = !data.modified;
+            frame(row);
+            const focused = data.modified ? findChild(row, "iaRowReset") : row.editor;
+            const anchor = data.modified ? focused : findChild(row, "iaRowLabel");
+            verify(TestProbe.move(scene, 1, scene.height - 1));
+            focusByKeyboard(focused);
+            tryVerify(() => shownTip(row) === "Default: on");
+
+            const at = bounds(anchor, view.contentItem);
+            view.contentY = at.y + at.height / 2;
+            frame(row);
+            compare(shownTip(row), "Default: on", "a partly visible anchor keeps its tip");
+
+            view.contentY = row.y + row.height;
+            verify(bounds(row, view).bottom <= 0, "the row is out of its viewport");
+            verify(bounds(row, scene).top >= 0, "but still within the window");
+            tryVerify(() => shownTip(row) === "", 5000, "the tip leaves with its anchor");
+            compare(focused.activeFocus, true, "scrolling does not take focus");
+        }
+        function test_clippedTip_data(): var {
+            return [
+                {tag: "partlyVisible", y: 140, open: true},
+                {tag: "unclipped", y: 170, clip: false, open: true},
+                {tag: "innerClip", y: 170, open: false},
+                {tag: "outerClip", innerY: 150, open: false},
+                {tag: "sideways", x: -60, open: false},
+                {tag: "window", x: 2000, clip: false, open: false}
+            ];
+        }
+        function test_clippedTip(data: var): void {
+            const page = create(clippedTip, {});
+            const anchor = page.anchor, tip = page.tip;
+            page.outer.clip = page.inner.clip = data.clip ?? true;
+            tip.open();
+            tryCompare(tip, "opened", true);
+            frame(anchor);
+            compare(tip.opened, true, "a visible anchor keeps its tip");
+
+            anchor.x = data.x ?? 20;
+            anchor.y = data.y ?? 60;
+            page.inner.y = data.innerY ?? 0;
+            frame(anchor);
+            tryCompare(tip, "opened", data.open);
+
+            anchor.x = 20;
+            anchor.y = 60;
+            page.inner.y = 0;
+            tip.open();
+            frame(anchor);
+            compare(tip.opened, true, "the tip can open again once its anchor is back");
         }
         function test_liveEditing(): void {
             const row = create(addressRow, {showReset: true, defaultText: "Default: empty"});

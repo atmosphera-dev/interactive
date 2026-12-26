@@ -165,7 +165,15 @@ GridLayout {
                 objectName: "iaRowDefaultTip"
                 // The label explains the default while there is no action to point at.
                 parent: reset.engaged || root.label.length === 0 ? (root.showReset ? reset : lane) : labelText
-                x: parent ? Math.round((parent.width - width) / 2) : 0
+                // Above a stacked settings lane is the row's own help, so open below
+                // it there, level with the trailing edge.
+                readonly property bool below: root.stacked && !root.field && parent === reset
+                x: !parent ? 0 : !below ? Math.round((parent.width - width) / 2)
+                    : reset.LayoutMirroring.enabled ? 0 : Math.round(parent.width - width)
+                Binding on y {
+                    when: tip.below
+                    value: reset.height + IA.Appearance.metrics.spacingXS
+                }
                 text: root._tip
                 visible: text.length > 0 && (reset.engaged || reset.hovered || titleHover.hovered || laneHover.hovered
                     || (!root._resetOffered && root.keyboardFocused(root.focusTarget)))

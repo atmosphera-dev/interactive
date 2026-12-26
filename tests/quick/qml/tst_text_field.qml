@@ -23,6 +23,8 @@ Item {
         property var whenUndo: null
         property var whenRedo: null
         property var whenRectangle: null
+        property var whenComposed: null
+        property var whenFocused: null
         readonly property IntValidator twoDigits: IntValidator { bottom: 10; top: 99 }
         property var whenCommitted: null
         width: 320
@@ -62,6 +64,14 @@ Item {
         onCursorRectangleChanged: {
             if (whenRectangle)
                 whenRectangle();
+        }
+        onInputMethodComposingChanged: {
+            if (whenComposed && !inputMethodComposing)
+                whenComposed();
+        }
+        onActiveFocusChanged: {
+            if (whenFocused && activeFocus)
+                whenFocused();
         }
         onInputMaskChanged: {
             if (whenMasked)
@@ -118,6 +128,19 @@ Item {
     Component { id: requiredMask; Field { x: 40; y: 40; inputMask: "9-9" } }
     Component { id: optionalMask; Field { x: 40; y: 40; inputMask: "0-0" } }
     Component { id: plainMask; Field { x: 40; y: 40 } }
+    // TestProbe gives a window it touches C++ ownership, so the test framework cannot
+    // destroy() a temporary one. The Loader owns it instead.
+    Loader {
+        id: otherWindow
+        active: false
+        sourceComponent: Window {
+            readonly property Item host: hostItem
+            width: 200
+            height: 120
+            visible: true
+            Item { id: hostItem; anchors.fill: parent; focus: true }
+        }
+    }
     Component { id: plainField; IATextField { x: 40; y: 40; width: 320 } }
 
     TestCase {
@@ -129,6 +152,7 @@ Item {
             IA.Appearance.input = {};
         }
         function cleanup(): void {
+            otherWindow.active = false;
             TestProbe.move(scene, 1, scene.height - 1);
             IA.Appearance.input = {};
         }
@@ -705,6 +729,158 @@ Item {
             compare(field.commits, ["0"]);
             field.text = "7";
             compare(field.edits, 1);
+        }
+        // Clear selects the text first, and Qt reports that synchronously. A handler can
+        // change the field there, so Clear may only remove the draft it was pressed for.
+        function test_clearStopsWhenDraftChanges_data(): var {
+            const ends = {
+                replace: {text: "other", log: "finished"},
+                rewrite: {text: "ab", log: "finished"},
+                insert: {text: "xab", log: "edited xab|committed xab|finished"},
+                leaveThenInsert: {text: "xab", log: "committed ab|finished|edited xab"},
+                readOnly: {text: "ab", log: "committed ab|finished"},
+                disable: {text: "ab", log: "committed ab|finished"},
+                leave: {text: "ab", log: "committed ab|finished"}
+            };
+            const rows = [];
+            const add = (stage, hook, actions) => {
+                for (const action of actions)
+                    rows.push({tag: stage + "-" + action, stage: stage, hook: hook, action: action,
+                               text: ends[action].text, log: ends[action].log});
+            };
+            add("selection", "whenSelected", ["replace", "rewrite", "insert", "readOnly", "disable", "leave", "leaveThenInsert"]);
+            add("cursor", "whenMoved", ["replace", "leave"]);
+            add("composing", "whenComposed", ["replace", "leaveThenInsert"]);
+            // No preedit is left, but Qt still ends the composition inside selectAll().
+            add("composed", "whenComposed", ["replace"]);
+            return rows;
+        }
+        function test_clearStopsWhenDraftChanges(data: var): void {
+            const page = data.stage === "composed" ? create(formPage, {}) : typed("ab"), field = page.field;
+            field.showClear = true;
+            frame(field);
+            if (data.stage === "cursor") {
+                field.cursorPosition = 0;
+            } else if (data.stage === "composing") {
+                verify(TestProbe.compose(field, "ni"));
+            } else if (data.stage === "composed") {
+                focusItem(field);
+                verify(TestProbe.compose(field, "", "ab"));
+                compare(field.preeditText, "");
+                compare(field.inputMethodComposing, true);
+            }
+            compare(field.text, "ab");
+            frame(field);
+            const actions = {
+                replace: () => field.text = "other",
+                rewrite: () => {
+                    field.text = "other";
+                    field.text = "ab";
+                },
+                insert: () => field.insert(0, "x"),
+                leaveThenInsert: () => {
+                    page.apply.forceActiveFocus();
+                    field.insert(0, "x");
+                },
+                readOnly: () => field.readOnly = true,
+                disable: () => field.enabled = false,
+                leave: () => page.apply.forceActiveFocus()
+            };
+            field.log = [];
+            field[data.hook] = () => {
+                field[data.hook] = null;
+                actions[data.action]();
+            };
+            press(clearButton(field));
+            compare(field[data.hook], null, "the owner's handler ran");
+            const left = field.text;
+            focusItem(page.apply);
+            compare(JSON.stringify([left, field.log.join("|")]), JSON.stringify([data.text, data.log]));
+            compare(field.commitEdit(true), true);
+            const settled = field.log.join("|");
+            compare(settled, data.action === "leaveThenInsert" ? data.log + "|committed xab" : data.log,
+                    "only an edit made after leaving was still waiting");
+            field.text = "later";
+            compare(field.log.join("|"), settled, "the stopped Clear does not claim a later text");
+        }
+        // Pressing Clear in an unfocused field first finishes the editor being left.
+        function test_clearStopsWhenFocusingReplacesDraft(): void {
+            const page = create(formPage, {}), field = page.field;
+            const other = create(plainMask, {y: 200});
+            field.showClear = true;
+            field.text = "ab";
+            frame(field);
+            focusItem(other);
+            verify(TestProbe.typeAscii(other, "x"));
+            other.whenCommitted = () => field.text = "other";
+            press(clearButton(field));
+            compare(other.commits, ["x"]);
+            compare(JSON.stringify([field.text, field.log]), '["other",[]]');
+            focusItem(page.apply);
+            compare(field.commits, []);
+        }
+        function test_clearStopsWhenFocusIsRefused(): void {
+            const page = create(formPage, {}), field = page.field;
+            field.showClear = true;
+            field.text = "ab";
+            frame(field);
+            focusItem(page.apply);
+            field.whenFocused = () => {
+                field.whenFocused = null;
+                page.apply.forceActiveFocus();
+            };
+            press(clearButton(field));
+            compare(field.whenFocused, null, "the owner's handler ran");
+            compare(page.apply.activeFocus, true);
+            compare(field.text, "ab");
+            compare(field.edits, 0, "no edit is left in a field that has no focus to lose");
+            compare(field.commitEdit(true), true);
+            compare(field.commits, []);
+        }
+        function test_clearInInactiveWindow(): void {
+            const page = create(formPage, {}), field = page.field;
+            field.showClear = true;
+            field.text = "ab";
+            frame(field);
+            focusItem(page.apply);
+            otherWindow.active = true;
+            const other = otherWindow.item;
+            verify(other !== null);
+            tryVerify(() => TestProbe.exposed(other.host));
+            verify(TestProbe.activateForInput(other.host));
+            tryCompare(page.apply, "activeFocus", false);
+            const clear = clearButton(field);
+            verify(TestProbe.accessibleAction(clear, TestProbe.accessibleState(clear).pressAction));
+            compare(field.text, "", "an accessible action needs no active window");
+            compare(field.log.join("|"), "edited ");
+            field.undo();
+            compare(field.text, "ab");
+            field.redo();
+            other.close();
+            verify(TestProbe.activateForInput(field));
+            tryCompare(field, "activeFocus", true, 5000, "the window gives focus to the cleared field");
+            focusItem(page.apply);
+            compare(field.commits, [""]);
+        }
+        // Once the text is gone the edit is announced, so leaving publishes it once.
+        function test_leaveWhenClearIsAnnounced_data(): var {
+            return [{tag: "edited", hook: "whenEdited"}, {tag: "changed", hook: "whenChanged"}];
+        }
+        function test_leaveWhenClearIsAnnounced(data: var): void {
+            const page = typed("ab"), field = page.field;
+            field.showClear = true;
+            frame(field);
+            field.log = [];
+            field[data.hook] = () => {
+                field[data.hook] = null;
+                page.apply.forceActiveFocus();
+            };
+            press(clearButton(field));
+            compare(page.apply.activeFocus, true);
+            compare(field.text, "");
+            compare(field.log.join("|"), "edited |committed |finished");
+            compare(field.commitEdit(true), true);
+            compare(field.commits, [""]);
         }
         function test_clearInvalid(): void {
             const page = create(formPage, {}), field = page.field;

@@ -69,6 +69,8 @@ T.TextField {
         property bool pending: false
         property string value: ""
         property string mask: ""
+        // Counts text changes, so a draft replaced and put back is still a new one.
+        property int revision: 0
         property bool clearing: false
         property string uncleared: ""
         readonly property bool clearable: control.text.length > 0 && control.enabled && !control.readOnly
@@ -95,6 +97,7 @@ T.TextField {
                 pending = false;
         }
         function follow(): void {
+            ++revision;
             // Native clear() reports textChanged only. Announce the edit here, ahead of
             // the consumer's handler, which may already replace or commit the text.
             if (clearing) {
@@ -104,21 +107,40 @@ T.TextField {
             }
             dropIfReplaced();
         }
+        function canStillClear(draft: int, focused: bool): bool {
+            if (revision !== draft || !clearable)
+                return false;
+            // An inactive window has no active focus item, but remembers which item
+            // gets focus back. Clear works there, for example for a screen reader.
+            return focused ? control.activeFocus
+                : control.focus && control.Window.activeFocusItem === null;
+        }
         function clearByUser(): void {
-            // Focus first: leaving another editor may change what is here to clear.
-            if (!control.activeFocus)
-                control.forceActiveFocus(Qt.OtherFocusReason);
             if (!clearable)
                 return;
+            // Every step before clear() can run the application's handlers. They may
+            // replace the draft, lock the field or move focus, and Clear then stops.
+            const draft = revision;
+            if (!control.activeFocus)
+                control.forceActiveFocus(Qt.OtherFocusReason);
+            const focused = control.activeFocus;
+            if (!canStillClear(draft, focused))
+                return;
             if (control.preeditText.length > 0) {
-                const focused = control.activeFocus;
                 InputComposition.cancel(control);
-                if (!clearable || (focused && !control.activeFocus))
+                if (!canStillClear(draft, focused)) {
+                    // Focus lost while the text was still composing could not publish
+                    // the draft. A later edit is not this draft and waits its turn.
+                    if (focused && !control.activeFocus && revision === draft)
+                        control.commitEdit(true);
                     return;
+                }
             }
             // Removing a selection is its own undo step. Without one, undo would
             // also take back the typing before it.
             control.selectAll();
+            if (!canStillClear(draft, focused))
+                return;
             uncleared = control.text;
             clearing = true;
             control.clear();

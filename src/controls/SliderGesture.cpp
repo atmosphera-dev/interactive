@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 #include "SliderGesture.h"
 
+#include <QCoreApplication>
 #include <QMouseEvent>
 #include <QPointerEvent>
 
@@ -17,8 +18,9 @@ void SliderGesture::setSlider(QQuickItem *slider)
     m_slider = slider;
     if (m_slider) {
         m_slider->installEventFilter(this);
-        // The template's class is private; its property notifier is not.
+        // The template's class is private; its property notifiers are not.
         connect(m_slider.data(), SIGNAL(pressedChanged()), this, SLOT(followPressed()));
+        connect(m_slider.data(), SIGNAL(positionChanged()), this, SLOT(followPosition()));
     }
     emit sliderChanged();
 }
@@ -31,7 +33,7 @@ void SliderGesture::finish()
     // Consume the drag first: anything below can run a handler that finishes again.
     setPhase(Phase::Settled);
     if (guard)
-        takeDeferredValue();
+        settle();
     if (guard)
         emit finished();
     // A handler may have begun another drag, whose grab is not ours to release.
@@ -108,6 +110,7 @@ void SliderGesture::begin(const QPointingDevice *device, int point)
     m_device = device;
     m_point = point;
     m_released = false;
+    m_behind = false;
     m_grabConnection = connect(device, &QPointingDevice::grabChanged, this,
         [this](QObject *grabber, QPointingDevice::GrabTransition transition,
                const QPointerEvent *, const QEventPoint &eventPoint) {
@@ -122,6 +125,12 @@ void SliderGesture::followPressed()
     // A key release clears pressed as well, while the pointer is still down.
     if (m_phase == Phase::Active && m_released && !m_slider->property("pressed").toBool())
         end();
+}
+
+void SliderGesture::followPosition()
+{
+    if (m_phase == Phase::Active)
+        m_behind = !m_slider->property("live").toBool();
 }
 
 void SliderGesture::followGrab(QObject *grabber, QPointingDevice::GrabTransition transition, int point)
@@ -149,16 +158,64 @@ void SliderGesture::end()
         emit canceled();
 }
 
-// What a native release does for a slider that is not live. A C++ property write
-// keeps the consumer's binding, which an assignment in QML would remove.
-void SliderGesture::takeDeferredValue()
+// Leaves the slider as a native release at its current position would.
+void SliderGesture::settle()
 {
-    if (!m_slider || m_slider->property("live").toBool())
+    const QPointer<QQuickItem> slider(m_slider);
+    if (!slider)
         return;
-    qreal value = 0;
-    if (QMetaObject::invokeMethod(m_slider.data(), "valueAt", Qt::DirectConnection, Q_RETURN_ARG(qreal, value),
-                                  Q_ARG(qreal, m_slider->property("position").toReal())))
-        m_slider->setProperty("value", value);
+    if (m_behind) {
+        m_behind = false;
+        // Qt keeps the position when the track shrinks, even to nothing, so take the
+        // value from there. A C++ property write keeps the consumer's binding, which
+        // an assignment in QML would remove, and also moves the handle to its step.
+        qreal value = 0;
+        if (QMetaObject::invokeMethod(slider.data(), "valueAt", Qt::DirectConnection, Q_RETURN_ARG(qreal, value),
+                                      Q_ARG(qreal, slider->property("position").toReal())))
+            slider->setProperty("value", value);
+        // A handler may have removed the slider, and this with it, or begun another drag.
+        if (!slider || m_phase != Phase::Settled)
+            return;
+    }
+    if (m_snapsOnRelease && isOffStep())
+        releaseAtHandle();
+}
+
+// Whether the handle is away from its value: Qt steps the value of a live drag at
+// once, but with SnapOnRelease it moves the handle there on release only.
+bool SliderGesture::isOffStep() const
+{
+    const auto number = [this](const char *name) { return m_slider->property(name).toReal(); };
+    const qreal range = number("to") - number("from");
+    return !qFuzzyIsNull(range)
+        && !qFuzzyCompare(1 + number("position"), 1 + (number("value") - number("from")) / range);
+}
+
+// Moves the handle to a value that the slider already has. Writing that value again
+// does nothing, and position is read-only, so let Qt release the handle where it is.
+void SliderGesture::releaseAtHandle()
+{
+    const auto number = [this](const char *name) { return m_slider->property(name).toReal(); };
+    const auto *handle = m_slider->property("handle").value<QQuickItem *>();
+    const bool horizontal = m_slider->property("horizontal").toBool();
+    const qreal size = !handle ? 0 : horizontal ? handle->width() : handle->height();
+    const qreal length = number(horizontal ? "availableWidth" : "availableHeight") - size;
+    // Without travel Qt would read any point as the start of the range.
+    if (qFuzzyIsNull(length))
+        return;
+    // Where Qt reads the current position back, whatever the orientation or mirroring.
+    const qreal along = number(horizontal ? "leftPadding" : "topPadding") + size / 2
+        + number("visualPosition") * length;
+    const QPointF local = horizontal ? QPointF(along, m_slider->height() / 2)
+                                     : QPointF(m_slider->width() / 2, along);
+    // Building an event updates its device's state, so leave the user's devices out
+    // of it. This also keeps the event apart from the press that is being tracked.
+    const QPointingDevice device(QStringLiteral("InterActive slider release"), -1, QInputDevice::DeviceType::Mouse,
+                                 QPointingDevice::PointerType::Generic, QInputDevice::Capability::Position, 1, 1);
+    QMouseEvent release(QEvent::MouseButtonRelease, local, m_slider->mapToScene(local), m_slider->mapToGlobal(local),
+                        Qt::LeftButton, Qt::NoButton, Qt::NoModifier, &device);
+    // Straight to the slider: the window would look for a grab and other targets.
+    QCoreApplication::sendEvent(m_slider.data(), &release);
 }
 
 void SliderGesture::letGo()

@@ -23,6 +23,7 @@ class SliderGesture : public QObject
     Q_PROPERTY(bool active READ isActive NOTIFY phaseChanged FINAL)
     // Finished early: the rest of this press no longer belongs to the user's edit.
     Q_PROPERTY(bool settled READ isSettled NOTIFY phaseChanged FINAL)
+    Q_PROPERTY(bool snapsOnRelease MEMBER m_snapsOnRelease NOTIFY snapsOnReleaseChanged FINAL)
 public:
     explicit SliderGesture(QObject *parent = nullptr) : QObject(parent) {}
 
@@ -31,12 +32,16 @@ public:
     bool isActive() const { return m_phase == Phase::Active; }
     bool isSettled() const { return m_phase == Phase::Settled; }
 
+    // Whether the handle moved while the slider was not live, so that its value is
+    // still behind. Turning live on does not catch up by itself.
+    Q_INVOKABLE bool isBehind() const { return m_behind; }
     // Ends the drag at its current position and releases the slider's grab.
     Q_INVOKABLE void finish();
 
 Q_SIGNALS:
     void sliderChanged();
     void phaseChanged();
+    void snapsOnReleaseChanged();
     // Before the press moves the handle.
     void started();
     void finished();
@@ -47,6 +52,7 @@ protected:
 
 private Q_SLOTS:
     void followPressed();
+    void followPosition();
 
 private:
     enum class Phase { Idle, Active, Settled };
@@ -57,7 +63,9 @@ private:
     void begin(const QPointingDevice *device, int point);
     void followGrab(QObject *grabber, QPointingDevice::GrabTransition transition, int point);
     void end();
-    void takeDeferredValue();
+    void settle();
+    bool isOffStep() const;
+    void releaseAtHandle();
     void letGo();
     void setPhase(Phase phase);
 
@@ -67,6 +75,8 @@ private:
     int m_point = -1;
     Phase m_phase = Phase::Idle;
     bool m_released = false;
+    bool m_behind = false;
+    bool m_snapsOnRelease = false;
 };
 
 } // namespace InterActive
