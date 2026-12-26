@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 # Normalize a QML directory given relative to the install prefix. error_var is empty
-# when the directory is usable, otherwise it says why it is not.
+# when the directory is usable, otherwise it says why it is not. install() treats
+# backslashes as separators on every platform, so convert them before checking.
 function(interactive_normalize_install_qmldir path result_var error_var)
     set(error "")
-    cmake_path(SET normalized NORMALIZE "${path}")
+    string(REPLACE "\\" "/" normalized "${path}")
+    cmake_path(NORMAL_PATH normalized)
     if(path STREQUAL "")
         set(error "must not be empty")
-    elseif(IS_ABSOLUTE "${path}")
+    elseif(IS_ABSOLUTE "${normalized}")
         set(error "must be relative to the install prefix")
     elseif(normalized MATCHES "^\\.\\.(/|$)")
         set(error "must stay inside the install prefix")
