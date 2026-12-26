@@ -139,6 +139,10 @@ Item {
         function redo(): void {
             verify(TestProbe.keyClick(gallery, Qt.Key_Z, Qt.ControlModifier | Qt.ShiftModifier));
         }
+        // Digits and separator follow the locale; the caller states the decimals.
+        function localized(number: real, decimals: int, unit: string): string {
+            return number.toLocaleString(Qt.locale(), "f", decimals) + unit;
+        }
         // What the user sees, read from the drawn parts.
         function displayed(): var {
             return {
@@ -150,7 +154,7 @@ Item {
             };
         }
         readonly property var initial: ({position: "Bottom right", enabled: true, onTop: false,
-            opacity: "68%", hideAfter: "2s"})
+            opacity: localized(68, 0, "%"), hideAfter: localized(2, 0, "s")})
         function shows(changes: var, message: string): void {
             const expected = Object.assign({}, initial, changes);
             const actual = displayed();
@@ -256,7 +260,7 @@ Item {
             marked("osdEnabled", true);
             focusEditor(sliderOf("osdOpacity"));
             key(Qt.Key_Right);
-            shows({position: "Top right", enabled: false, opacity: "69%"}, "opacity accepted");
+            shows({position: "Top right", enabled: false, opacity: localized(69, 0, "%")}, "opacity accepted");
         }
 
         function test_popupIsObservedAndDismissed_data(): var {
@@ -302,10 +306,10 @@ Item {
             tryCompare(reset, "activeFocus", true);
             const tip = part("osdOpacity", "iaRowDefaultTip") as IAToolTip;
             tryCompare(tip, "opened", true);
-            compare(tip.text, "Default: 100%");
+            compare(tip.text, "Default: " + localized(100, 0, "%"));
             const track = slider.width;
             key(Qt.Key_Space);
-            shows({enabled: false, opacity: "100%"}, "only the opacity is reset");
+            shows({enabled: false, opacity: localized(100, 0, "%")}, "only the opacity is reset");
             marked("osdOpacity", false);
             compare(slider.activeFocus, true, "focus returns to the slider");
             frame();
@@ -322,19 +326,19 @@ Item {
             verify(TestProbe.move(opacity, xAt(opacity, 85), opacity.height / 2));
             verify(TestProbe.move(opacity, xAt(opacity, 100), opacity.height / 2));
             compare(opacity.pressed, true);
-            shows({opacity: "100%"}, "live drag");
+            shows({opacity: localized(100, 0, "%")}, "live drag");
             marked("osdOpacity", false);
             verify(TestProbe.release(opacity, xAt(opacity, 100), opacity.height / 2));
-            shows({opacity: "100%"}, "live release");
+            shows({opacity: localized(100, 0, "%")}, "live release");
 
             reveal(delay);
             verify(TestProbe.press(delay, xAt(delay, 2000), delay.height / 2));
             verify(TestProbe.move(delay, xAt(delay, 3500), delay.height / 2));
-            shows({opacity: "100%", hideAfter: "3.5s"}, "deferred preview");
+            shows({opacity: localized(100, 0, "%"), hideAfter: localized(3.5, 1, "s")}, "deferred preview");
             marked("osdHideDelay", false);
             compare(delay.commitEdit(false), false, "the drag is not published yet");
             verify(TestProbe.release(delay, xAt(delay, 3500), delay.height / 2));
-            shows({opacity: "100%", hideAfter: "3.5s"}, "deferred release");
+            shows({opacity: localized(100, 0, "%"), hideAfter: localized(3.5, 1, "s")}, "deferred release");
             marked("osdHideDelay", true);
 
             verify(TestProbe.press(delay, xAt(delay, 3500), delay.height / 2));
@@ -344,7 +348,7 @@ Item {
             marked("osdHideDelay", false);
             verify(TestProbe.move(delay, xAt(delay, 4000), delay.height / 2));
             verify(TestProbe.release(delay, xAt(delay, 4000), delay.height / 2));
-            shows({opacity: "100%"}, "the rest of that press does nothing");
+            shows({opacity: localized(100, 0, "%")}, "the rest of that press does nothing");
         }
 
         function test_emailEditing(): void {

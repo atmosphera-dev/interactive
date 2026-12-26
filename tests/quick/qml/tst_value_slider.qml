@@ -536,7 +536,8 @@ Item {
             const state = TestProbe.accessibleState(slider);
             compare(state.role, Accessible.Slider);
             compare(state.name, "Background opacity");
-            compare(state.description, "50%\nApplies to on-screen displays.\nDefault: 100%");
+            compare(state.description, (50).toLocaleString(Qt.locale(), "f", 0)
+                + "%\nApplies to on-screen displays.\nDefault: 100%");
             compare(state.value, 50);
             compare(state.minimum, 0);
             compare(state.maximum, 100);
@@ -552,6 +553,23 @@ Item {
             compare(plain.endText(1), (8.88).toLocaleString(Qt.locale(), "f", 2));
             compare(plain.sameValue(0.3, 3 * 0.1), true);
             compare(plain.sameValue(0.3, 0.31), false);
+        }
+        // Named locales, so this does not depend on the one the test runs in.
+        function test_localizedDigits_data(): var {
+            return [{tag: "plain", locale: "en_US", zero: "0"},
+                    {tag: "arabic", locale: "ar_EG", zero: "\u0660"},
+                    {tag: "two-units", locale: "ccp_BD", zero: "\ud804\udd36"}];
+        }
+        function test_localizedDigits(data: var): void {
+            const row = create(plainNumber, {}), locale = Qt.locale(data.locale);
+            compare(locale.zeroDigit, data.zero, "the locale has the digits under test");
+            const number = value => value.toLocaleString(locale, "f", 2);
+            for (const value of [0, 1.23, 4.56, 7.89])
+                compare(row.wideDigitsIn(number(value), locale), number(8.88));
+            compare(row.wideDigitsIn(number(-1234.5), locale), number(-8888.88), "sign and separators stay");
+            compare(row.wideDigitsIn("~" + number(1) + " s (10%)", locale), "~" + number(8.88) + " s (88%)",
+                    "units and plain digits work in any locale");
+            compare(row.wideDigitsIn("", locale), "");
         }
         function test_reset(): void {
             const row = createRow({policy: "refuse"}), slider = row.slider;

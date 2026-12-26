@@ -196,7 +196,8 @@ Item {
 
             // Then opacity reset, and the address completed with its field focused.
             verify(TestProbe.keyClick(reset, Qt.Key_Space));
-            compare((findChild(row, "iaValueReadout") as IALabel).text, "100%");
+            compare((findChild(row, "iaValueReadout") as IALabel).text,
+                (100).toLocaleString(Qt.locale(), "f", 0) + "%");
             focusEditor(findChild(examples, "settingsEmailDomain") as Item);
             verify(TestProbe.keyClick(gallery, Qt.Key_Space));
             const field = findChild(examples, "settingsEmail") as IATextField;

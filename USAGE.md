@@ -311,7 +311,13 @@ value than it started from. Keys, and the wheel if you enable it, ask at each st
 value without a request; live changes you already accepted stay. The row's reset
 options work as [described below](#show-changed-settings-and-offer-a-reset). Before
 closing or applying, call `commitEdit(true)` on the row's `focusTarget`, which is
-its slider, to finish a drag.
+its slider, to finish a drag. If you switch to live mode during a deferred
+drag, `commitEdit(false)` still reports an unpublished preview until the
+next live change or the end of the drag.
+
+Keep the row and its request handler tied to the same setting during a drag.
+Finish the drag before reusing the row for a different setting. Updating
+the value alone preserves the user's preview and does not cancel the drag.
 
 ### Act on a finished text edit
 

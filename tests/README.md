@@ -55,8 +55,10 @@ It loads all three QML modules, then uses QTest mouse and key events to:
   it, undo and finish with Enter;
 - switch a setting off and reset it;
 - have a controlled switch, checkbox, radio button, keyed combo and deferred slider
-  refused, then accepted, checking the application's value and what is shown;
-- change the accent live and check the rendered button.
+  refused, then accepted, checking the application's value and what is shown.
+
+The app then changes the accent directly with `Appearance::setInput` and
+checks that the button paints the new color.
 
 It prints `InterActive installed consumer: PASS`, or exits nonzero with the
 failed check. The main build and hosted CI do not run it.

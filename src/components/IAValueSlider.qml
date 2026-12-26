@@ -47,7 +47,23 @@ IASettingsRow {
     }
     // Digits differ in width in some fonts, and 8 is among the widest.
     function wideDigits(text: string): string {
-        return text.replace(/[0-9]/g, "8");
+        return wideDigitsIn(text, Qt.locale());
+    }
+    // A caller's text can use plain digits in any locale, next to localized numbers.
+    function wideDigitsIn(text: string, locale: var): string {
+        const plain = text.replace(/[0-9]/g, "8");
+        if (locale.zeroDigit === "0")
+            return plain;
+        // Unicode decimal digits form runs of ten. Iterate by code point so
+        // digits outside the BMP stay intact on Qt's JavaScript engine.
+        const zero = locale.zeroDigit.codePointAt(0);
+        const eight = (8).toLocaleString(locale, "f", 0);
+        let result = "";
+        for (const character of plain) {
+            const digit = character.codePointAt(0) - zero;
+            result += digit >= 0 && digit <= 9 ? eight : character;
+        }
+        return result;
     }
     // One end of the range with every decimal that a value between them can show.
     function endText(end: real): string {
